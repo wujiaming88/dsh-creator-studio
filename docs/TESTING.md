@@ -1,5 +1,15 @@
-# 测试与验证（v0.29.6 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.29.7 · 远端 ACP 2.0 执行运行时）
 
+## v0.29.7 远端配置页页头操作去重（2026-12-30）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1315 tests** 全部通过；statements **95.84%** / branches **90.12%** / functions **96.43%** / lines **98.5%**；本次变更可执行行覆盖率 **100%（23 / 23）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **页头去重**：`client-feature-isolation.test.tsx` 在已保存主机场景断言不存在「刷新状态」按钮、「添加主机」按钮位于 `.cs-remoteHostsPane` 且可打开添加弹窗；`client-work-location.test.tsx` 在无主机场景断言不渲染「添加主机」重复入口，仅保留空卡「手动添加主机」并可打开弹窗。
+- **刷新链路**：`client-remote-config.test.tsx` 验证 `refreshToken` 从 0 变为 1 时静默重载 Bot 快照、模型配置与执行运行时目录，并继续显示 SSH 重新读取失败；`client-shell-coverage.test.tsx` 验证顶栏「刷新远端状态」图标刷新 Host status 后，配置页 `snapshot` 与 `modelConfig` 均再次请求，成功 / 失败 toast 回归通过。
+- **添加入口**：无主机测试改用空卡「手动添加主机」；保存主机后由左侧主机栏标题右侧 `IconButton`（`aria-label="添加主机"`）重新打开弹窗；SSH 发现行逐条添加测试保持通过。
+- **真实窗口**：自动化与 DOM 行为通过；DSH 窗口当前仍在用户活跃使用，未重载窗口、未执行真窗截图，状态为「有条件通过 · 真实窗口截图待补」，视觉证据沿用 `v0273`。待 DSH 空闲后补拍：远端配置页页头（无刷新 / 添加文字按钮）、左侧主机栏「主机」标题 + 计数 + 加号按钮、无主机空态，以及 v0.29.6 折叠导航提示与 v0.29.5 运行中任务 InfoTip。
+- **版本**：插件 `0.29.7`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+
+以下 v0.29.6 及更早记录保留当时事实与哈希，不作为 v0.29.7 的自动化结果。
 ## v0.29.6 折叠导航图标提供提示（2026-12-30）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1315 tests** 全部通过；statements **95.86%** / branches **90.13%** / functions **96.43%** / lines **98.5%**；本次变更可执行行覆盖率 **100%（13 / 13）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

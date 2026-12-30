@@ -18430,7 +18430,7 @@
           Tabs: Tabs3,
           TextInput
         } = core;
-        function RemoteConfigInner({ store, active = true, onUseForCreation }) {
+        function RemoteConfigInner({ store, active = true, onUseForCreation, refreshToken = 0 }) {
           useSyncExternalStore2(store.subscribe, store.version, store.version);
           const isActive = active !== false;
           const view = store.view;
@@ -18489,6 +18489,7 @@
           const [runtimeKey, setRuntimeKey] = useState20(0);
           const [techInfoOpen, setTechInfoOpen] = useState20(false);
           const techInfoRef = useRef22(null);
+          const lastRefreshTokenRef = useRef22(refreshToken);
           const savedHosts = hostsView?.hosts ?? (view.host ? [{ host: view.host, active: true }] : []);
           const activeHostId = hostsView?.activeId ?? view.host?.id ?? null;
           const discovered = sshConfig?.hosts ?? [];
@@ -18544,6 +18545,15 @@
               cancelled = true;
             };
           }, [store, isActive]);
+          useEffect20(() => {
+            if (!isActive || refreshToken === lastRefreshTokenRef.current) return;
+            lastRefreshTokenRef.current = refreshToken;
+            setActionNotice("");
+            if (!ready) return;
+            setSnapshotKey((key) => key + 1);
+            setModelKey((key) => key + 1);
+            setRuntimeKey((key) => key + 1);
+          }, [refreshToken, isActive, ready]);
           useEffect20(() => {
             if (!isActive || !ready || !currentHostId) {
               setSnapshot(null);
@@ -18679,16 +18689,6 @@
             setModelNotice("");
             setModelError("");
             setModelKey((key) => key + 1);
-          }
-          async function refreshAll() {
-            await run("refresh", async () => {
-              setActionNotice("");
-              await store.refresh();
-              if (store.view.phase === "ready") {
-                setSnapshotKey((key) => key + 1);
-                setRuntimeKey((key) => key + 1);
-              }
-            });
           }
           async function connectHost() {
             await run("connect", async () => {
@@ -18979,16 +18979,7 @@
             }
           }
           return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("section", { className: "cs-page cs-remoteConfigPage", "aria-label": "\u8FDC\u7AEF\u914D\u7F6E", "aria-busy": anyBusy || void 0, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
-              PageHeading,
-              {
-                title: "\u8FDC\u7AEF\u914D\u7F6E",
-                actions: /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(import_jsx_runtime22.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { icon: "refresh", loading: busy === "refresh", disabled: anyBusy, onClick: refreshAll, children: "\u5237\u65B0\u72B6\u6001" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { icon: "plus", disabled: anyBusy, onClick: openAdd, children: "\u6DFB\u52A0\u4E3B\u673A" })
-                ] })
-              }
-            ),
+            /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(PageHeading, { title: "\u8FDC\u7AEF\u914D\u7F6E" }),
             initError ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "warn", action: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { size: "sm", onClick: retryInit, children: "\u91CD\u8BD5\u8BFB\u53D6" }), children: initError }) : null,
             actionError ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(InlineError, { children: actionError }) : null,
             actionNotice ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "success", children: actionNotice }) : null,
@@ -19000,7 +18991,10 @@
                     /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "cs-srOnly", children: "\u5DF2\u4FDD\u5B58\u4E3B\u673A" }),
                     /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { "aria-hidden": "true", children: "\u4E3B\u673A" })
                   ] }),
-                  savedHosts.length ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Badge, { tone: "neutral", children: savedHosts.length }) : null
+                  savedHosts.length ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "cs-remotePaneHeadActions", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Badge, { tone: "neutral", children: savedHosts.length }),
+                    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(IconButton, { icon: "plus", label: "\u6DFB\u52A0\u4E3B\u673A", title: "\u624B\u52A8\u6DFB\u52A0\u4E3B\u673A", disabled: anyBusy, onClick: openAdd })
+                  ] }) : null
                 ] }),
                 hostsLoading ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(InlineLoading, { label: "\u6B63\u5728\u8BFB\u53D6\u4E3B\u673A\u2026" }) : null,
                 savedHosts.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "cs-remoteHostList", role: "region", "aria-label": "\u5DF2\u4FDD\u5B58\u4E3B\u673A", children: savedHosts.map((entry) => {
@@ -42384,6 +42378,7 @@
         ".cs-remoteWorkspace{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start;min-width:0}",
         ".cs-remoteHostsPane{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;border:1px solid var(--cs-border);border-radius:14px;background:var(--cs-surface);position:sticky;top:12px}",
         ".cs-remotePaneHead{display:flex;align-items:center;justify-content:space-between;gap:8px}",
+        ".cs-remotePaneHeadActions{display:flex;align-items:center;gap:2px;flex:0 0 auto}",
         ".cs-remotePaneTitle{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:650;color:var(--cs-text)}",
         ".cs-remotePaneEmpty{margin:0;color:var(--cs-muted);font-size:12px;line-height:1.55}",
         ".cs-remoteHostList{display:flex;flex-direction:column;gap:4px;min-width:0}",
@@ -42897,7 +42892,7 @@
             if (view === "remote" || view === "create" && location === "remote") {
               try {
                 await remoteControl.refresh();
-                if (view === "create") setRemoteRefreshToken((value) => value + 1);
+                setRemoteRefreshToken((value) => value + 1);
                 notify(view === "remote" ? "\u5DF2\u5237\u65B0\u8FDC\u7AEF\u4E3B\u673A\u72B6\u6001\u3002" : "\u5DF2\u5237\u65B0\u8FDC\u7AEF\u72B6\u6001\u3002", "info");
               } catch (error62) {
                 notify(error62 instanceof Error && error62.message ? error62.message : "\u5237\u65B0\u8FDC\u7AEF\u5931\u8D25\u3002", "error");
@@ -42967,6 +42962,7 @@
               {
                 store: remoteControl,
                 active: true,
+                refreshToken: remoteRefreshToken,
                 onUseForCreation: () => {
                   setWorkLocation("remote");
                   navigate("create");

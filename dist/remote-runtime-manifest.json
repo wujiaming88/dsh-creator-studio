@@ -1,8 +1,8 @@
 {
   "version": "0.28.3",
   "protocol": 1,
-  "hostHash": "19cf4635c2830564da0fb49f0cefcb7a447c02556df97c6f5f8ce1885104d2df",
+  "hostHash": "adda2fa5c30c885277e2046fde0039a198af92538d9e1683146144b5af766b28",
   "nodeVersion": "24.22.3",
   "dshVersion": "0.4.0-rc.1",
-  "archiveHash": "28877501094de35d5167bc8fd3cdd89f5e120608b97209452beaa5ace2138e95"
+  "archiveHash": "e3042c2e4584cbc3e14276511bc645603aa4e2bccda2ecc1ee0b22a73cebd058"
 }

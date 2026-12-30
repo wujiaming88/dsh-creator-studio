@@ -276,8 +276,13 @@ describe('unified shell edge coverage', () => {
     await screen.findByRole('textbox', { name: '给 Bot 发消息' });
     fireEvent.click(navButton('远端'));
     await screen.findByRole('heading', { name: '远端配置' });
+    await waitFor(() => expect(remote.api.modelConfig).toHaveBeenCalled());
+    const snapshotCalls = (remote.api.snapshot as any).mock.calls.length;
+    const modelCalls = (remote.api.modelConfig as any).mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: '刷新远端状态' }));
     expect(await screen.findByText('已刷新远端主机状态。')).toBeTruthy();
+    await waitFor(() => expect((remote.api.snapshot as any).mock.calls.length).toBeGreaterThan(snapshotCalls));
+    await waitFor(() => expect((remote.api.modelConfig as any).mock.calls.length).toBeGreaterThan(modelCalls));
     (remote.api.status as any).mockRejectedValueOnce(new Error('远端刷新失败'));
     fireEvent.click(screen.getByRole('button', { name: '刷新远端状态' }));
     expect(await screen.findByText('远端刷新失败')).toBeTruthy();

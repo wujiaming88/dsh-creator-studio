@@ -112,7 +112,7 @@ export function createRemoteConfigPage(React: any, core: any) {
     RoleAvatar, SegmentedControl, Select, Spinner, Stat, Switch, TabPanel, Tabs, TextInput,
   } = core;
 
-  function RemoteConfigInner({ store, active = true, onUseForCreation }: any) {
+  function RemoteConfigInner({ store, active = true, onUseForCreation, refreshToken = 0 }: any) {
     useSyncExternalStore(store.subscribe, store.version, store.version);
     const isActive = active !== false;
     const view = store.view as RemoteView;
@@ -172,6 +172,7 @@ export function createRemoteConfigPage(React: any, core: any) {
     const [runtimeKey, setRuntimeKey] = useState(0);
     const [techInfoOpen, setTechInfoOpen] = useState(false);
     const techInfoRef = useRef(null as HTMLSpanElement | null);
+    const lastRefreshTokenRef = useRef(refreshToken);
 
     const savedHosts: Array<{ host: RemoteHostConfig; active: boolean }> = hostsView?.hosts ?? (view.host ? [{ host: view.host, active: true }] : []);
     const activeHostId = hostsView?.activeId ?? view.host?.id ?? null;
@@ -227,6 +228,16 @@ export function createRemoteConfigPage(React: any, core: any) {
       });
       return () => { cancelled = true; };
     }, [store, isActive]);
+
+    useEffect(() => {
+      if (!isActive || refreshToken === lastRefreshTokenRef.current) return;
+      lastRefreshTokenRef.current = refreshToken;
+      setActionNotice('');
+      if (!ready) return;
+      setSnapshotKey(key => key + 1);
+      setModelKey(key => key + 1);
+      setRuntimeKey(key => key + 1);
+    }, [refreshToken, isActive, ready]);
 
     useEffect(() => {
       if (!isActive || !ready || !currentHostId) {
@@ -357,14 +368,6 @@ export function createRemoteConfigPage(React: any, core: any) {
       setModelNotice('');
       setModelError('');
       setModelKey((key: number) => key + 1);
-    }
-
-    async function refreshAll() {
-      await run('refresh', async () => {
-        setActionNotice('');
-        await store.refresh();
-        if (store.view.phase === 'ready') { setSnapshotKey(key => key + 1); setRuntimeKey(key => key + 1); }
-      });
     }
 
     async function connectHost() {
@@ -664,13 +667,7 @@ export function createRemoteConfigPage(React: any, core: any) {
 
     return (
       <section className='cs-page cs-remoteConfigPage' aria-label='远端配置' aria-busy={anyBusy || undefined}>
-        <PageHeading
-          title='远端配置'
-          actions={<>
-            <Button icon='refresh' loading={busy === 'refresh'} disabled={anyBusy} onClick={refreshAll}>刷新状态</Button>
-            <Button icon='plus' disabled={anyBusy} onClick={openAdd}>添加主机</Button>
-          </>}
-        />
+        <PageHeading title='远端配置' />
         {initError ? <Notice tone='warn' action={<Button size='sm' onClick={retryInit}>重试读取</Button>}>{initError}</Notice> : null}
         {actionError ? <InlineError>{actionError}</InlineError> : null}
         {actionNotice ? <Notice tone='success'>{actionNotice}</Notice> : null}
@@ -678,7 +675,12 @@ export function createRemoteConfigPage(React: any, core: any) {
           <aside className='cs-remoteHostsPane' aria-label='主机列表'>
             <div className='cs-remotePaneHead'>
               <h2 className='cs-remotePaneTitle'><Icon name='server' size={13} /><span className='cs-srOnly'>已保存主机</span><span aria-hidden='true'>主机</span></h2>
-              {savedHosts.length ? <Badge tone='neutral'>{savedHosts.length}</Badge> : null}
+              {savedHosts.length ? (
+                <div className='cs-remotePaneHeadActions'>
+                  <Badge tone='neutral'>{savedHosts.length}</Badge>
+                  <IconButton icon='plus' label='添加主机' title='手动添加主机' disabled={anyBusy} onClick={openAdd} />
+                </div>
+              ) : null}
             </div>
             {hostsLoading ? <InlineLoading label='正在读取主机…' /> : null}
             {savedHosts.length > 0 ? (

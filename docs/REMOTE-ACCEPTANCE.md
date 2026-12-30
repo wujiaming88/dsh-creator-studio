@@ -1,4 +1,6 @@
-# v0.29.6 远端验收映射与实机证据
+# v0.29.7 远端验收映射与实机证据
+
+> **v0.29.7 远端配置页页头操作去重**：页头的「刷新状态」「添加主机」文字按钮已移除；刷新统一由顶栏刷新图标触发（Host 状态 + 配置页 Bot 快照 / 模型 / 运行时数据），手动添加入口移到左侧主机栏标题或空卡。此修改仅涉及客户端外壳与远端配置页，远端运行时保持 `0.28.3`，数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变；未写入真实远端数据、未重启 / 升级 devbox2。自动化结果见 [TESTING.md](TESTING.md) 的 v0.29.7 段；真实窗口截图待补（DSH 窗口当前仍在用户活跃使用，未重载；当前视觉证据沿用 `v0273`）。
 
 > **v0.29.6 折叠导航图标提示**：全局外壳侧栏收起为图标轨道后，悬停 / 聚焦导航图标用共享 `Tooltip` 在右侧显示入口名与待办数量；「远端」入口同样可从提示识别。此修改仅涉及客户端外壳与既有 Tooltip 组件，远端运行时保持 `0.28.3`，数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变；未写入真实远端数据、未重启 / 升级 devbox2。自动化结果见 [TESTING.md](TESTING.md) 的 v0.29.6 段；真实窗口截图待补（DSH 窗口当前仍在用户活跃使用，未重载；当前视觉证据沿用 `v0273`）。发布：v0.29.6 已通过 PR [#168](https://github.com/wujiaming88/dsh-creator-studio/pull/168) 合入 main（merge `21cef1281378974e7c1d360fc3be8c3dd5602758`），annotated tag `v0.29.6`；官方 tarball SHA-256 `588f63297c3d78e7b5d99c57ea384ba61841d7d918797dbe735d0048da16e7b3`，解包 plugin version `0.29.6`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.6`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `19cf4635…` / `0480cc8b…` / `28877501…` / `ab637f6b…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `19cf4635…`、archiveHash `28877501…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（DSH 窗口当前仍在用户活跃使用，未重载）。
 

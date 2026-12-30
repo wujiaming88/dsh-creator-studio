@@ -1196,7 +1196,7 @@ describe('remote config page · host configuration', () => {
   it('validates manual host fields and port before saving a new host id', async () => {
     const f = fixture();
     renderPage(f);
-    fireEvent.click(screen.getByRole('button', { name: '添加主机' }));
+    fireEvent.click(await screen.findByRole('button', { name: '手动添加主机' }));
     const dialog = await screen.findByRole('dialog', { name: '添加远端主机' });
     fireEvent.click(within(dialog).getByRole('button', { name: '保存并设为当前主机' }));
     expect(await within(dialog).findByText('请填写显示名称。')).toBeTruthy();
@@ -1227,7 +1227,7 @@ describe('remote config page · host configuration', () => {
   it('keeps the trusted-service mode and never echoes the saved token', async () => {
     const f = fixture();
     renderPage(f);
-    fireEvent.click(screen.getByRole('button', { name: '添加主机' }));
+    fireEvent.click(await screen.findByRole('button', { name: '手动添加主机' }));
     const dialog = await screen.findByRole('dialog', { name: '添加远端主机' });
     fireEvent.click(within(dialog).getByRole('button', { name: '已有受信服务' }));
     expect(within(dialog).queryByLabelText('主机地址')).toBeNull();
@@ -1344,11 +1344,11 @@ describe('remote config page · host configuration', () => {
     const f = fixture();
     (f.api.saveHost as any).mockRejectedValueOnce(new Error('主机配置已满'));
     renderPage(f);
-    fireEvent.click(screen.getByRole('button', { name: '添加主机' }));
+    fireEvent.click(await screen.findByRole('button', { name: '手动添加主机' }));
     let dialog = await screen.findByRole('dialog', { name: '添加远端主机' });
     fireEvent.click(within(dialog).getByRole('button', { name: '取消' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '添加远端主机' })).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: '添加主机' }));
+    fireEvent.click(await screen.findByRole('button', { name: '手动添加主机' }));
     dialog = await screen.findByRole('dialog', { name: '添加远端主机' });
     fireEvent.click(within(dialog).getByRole('button', { name: '已有受信服务' }));
     fireEvent.change(within(dialog).getByLabelText('显示名称'), { target: { value: '失败主机' } });
@@ -1637,23 +1637,30 @@ describe('remote config page · host lifecycle', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '技术信息' })).toBeNull());
   });
 
-  it('refreshes status and surfaces SSH reload and refresh failures', async () => {
+  it('reloads config data when the shell refresh token changes and surfaces SSH reload failures', async () => {
     const f = fixture({
       view: { host: hostA, phase: 'ready', capabilities },
       hosts: savedHosts(hostA),
       sshConfig: { hosts: [{ alias: 'devbox' }] },
     });
-    renderPage(f);
+    const store = new RemoteControlStore(f.api);
+    const onUseForCreation = vi.fn();
+    const page = (token: number) => <RemoteConfigPage store={store} onUseForCreation={onUseForCreation} refreshToken={token} />;
+    const rendered = render(page(0));
     await screen.findAllByText('devbox');
-    fireEvent.click(screen.getByRole('button', { name: '刷新状态' }));
-    await waitFor(() => expect(f.api.status).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect((f.api.snapshot as any).mock.calls.length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(f.api.snapshot).toHaveBeenCalled());
+    await waitFor(() => expect(f.api.modelConfig).toHaveBeenCalled());
+    await waitFor(() => expect(f.api.runtimes).toHaveBeenCalled());
+    const snapshotCalls = (f.api.snapshot as any).mock.calls.length;
+    const modelCalls = (f.api.modelConfig as any).mock.calls.length;
+    const runtimeCalls = (f.api.runtimes as any).mock.calls.length;
+    rendered.rerender(page(1));
+    await waitFor(() => expect((f.api.snapshot as any).mock.calls.length).toBeGreaterThan(snapshotCalls));
+    await waitFor(() => expect((f.api.modelConfig as any).mock.calls.length).toBeGreaterThan(modelCalls));
+    await waitFor(() => expect((f.api.runtimes as any).mock.calls.length).toBeGreaterThan(runtimeCalls));
     (f.api.sshConfig as any).mockRejectedValueOnce(new Error('SSH 读取失败'));
     fireEvent.click(screen.getByRole('button', { name: '重新读取 SSH 配置' }));
     expect(await screen.findByText('SSH 读取失败')).toBeTruthy();
-    (f.api.status as any).mockRejectedValueOnce(new Error('状态读取失败'));
-    fireEvent.click(screen.getByRole('button', { name: '刷新状态' }));
-    expect(await screen.findByText('状态读取失败')).toBeTruthy();
   });
 
   it('guides auth-required, incompatible and error phases with retryable actions', async () => {

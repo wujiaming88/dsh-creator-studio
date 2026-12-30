@@ -378,7 +378,7 @@ export function createClientPlugin(React: any) {
       if (view === 'remote' || (view === 'create' && location === 'remote')) {
         try {
           await remoteControl.refresh();
-          if (view === 'create') setRemoteRefreshToken(value => value + 1);
+          setRemoteRefreshToken(value => value + 1);
           notify(view === 'remote' ? '已刷新远端主机状态。' : '已刷新远端状态。', 'info');
         } catch (error) {
           notify(error instanceof Error && error.message ? error.message : '刷新远端失败。', 'error');
@@ -457,6 +457,7 @@ export function createClientPlugin(React: any) {
         <RemoteConfigPage
           store={remoteControl}
           active
+          refreshToken={remoteRefreshToken}
           onUseForCreation={() => {
             setWorkLocation('remote');
             navigate('create');

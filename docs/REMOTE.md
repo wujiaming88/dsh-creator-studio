@@ -1,4 +1,4 @@
-# 远端工作位置与配置（v0.29.0）
+# 远端工作位置与配置（v0.29.1）
 
 ## 一个外壳、一个工作位置
 
@@ -54,6 +54,15 @@
 
 模型与凭据属于远端 DSH，不自动复制本机密钥。实际模型和推理等级来自远端目录，preset 缺失或模型不可用会拒绝发送，不擅自改 Bot。v0.27.2 起，`conversation.chat` 与 `creation.execute` 在发送前用远端 `llm.catalog()` 校验有效路由；提供方或模型不在目录中时返回 `MODEL_PROVIDER_UNAVAILABLE`，不创建 session / creation，也不投递输入。远端会话消息由 follow 与 `readSession` 共同保证可见；`turn/end` 的模型错误会投影为会话提示（如 `NO_ADAPTER` 说明远端缺少该模型服务）。上次工作位置会保存在本机，重新进入时自动回到远端并打开最新对话；远端模型与凭据仍需在远端 DSH 配置，或在新对话发送前选择远端可用的模型。远端 MemOS Viewer、Skill 作者 / A/B / 完整模板编辑不在首版范围；媒体工具（DSH 原生与 ACP 会话）仅在远端有对应生成模型和 `ARK_API_KEY` 凭据时可用；ACP 调用复用同一组媒体工具定义，经协调器按 `mediaReceipt` 幂等与终止 epoch 隔离执行，产物写会话 `outputs/`。未验证的媒体计费与外部取消能力不得称为已通过。
 
+### 即时展示与浏览器快照缓存（v0.29.1）
+
+- **问题与修复**：Host status 的 `runtime` 只保存在 Host 进程内存，Host 重启后会丢失；store 又只在首次创建时预填，因此打开创作页可能 store 为空而整屏显示加载。v0.29.1 起，`RemoteSessionStore` 在 `replace()` 成功后把最后一次确认快照写入 `localStorage`（key `creator-studio.remote.snapshot.v1.<hostId>`），读取时校验 deploymentId 与基本结构，不匹配 / 损坏则移除；超 1.5M 字符或 quota 错误直接放弃缓存，不保存草稿或密钥。
+- **首帧**：factory 新建 / 部署身份重置后的 store 时，优先用属于当前主机且部署身份一致的 `RemoteView.runtime`，否则读取匹配当前 deploymentId 的浏览器缓存。`RemoteCreatePage` 同时在 `view.phase === 'ready'` 时把 `RemoteView.runtime` 作为只读 fallback 立即渲染（不等待 store / API），把 fallback 同步进 store，并用它初始化当前会话；后台仍请求最新 `api.snapshot()`。
+- **后台刷新提示**：已有快照且后台刷新进行中时，composer 上方显示「正在后台刷新远端工作区… 当前显示上次确认的内容。」；刷新完成或失败后清除刷新状态，保留已确认内容并按既有规则显示错误。
+- **冷启动骨架**：store / runtime 都没有时渲染 `.cs-remoteSkeleton`：保留主机名、「正在读取远端工作区」与后台加载标签，呈上下文胶囊、消息与 composer 占位；`prefers-reduced-motion` 时关闭脉冲动画。它不是整屏加载门禁，真实内容返回后直接替换。
+- **并发去重**：fallback 数据触发当前会话回退时不额外调用 `refreshFor`，避免同一目标重复请求；`auth-required` / `incompatible` / `needs-update` / `error` 仍走全屏门禁。
+- **边界**：浏览器快照只用于首次展示，后台仍以 Host 最新快照为准；缓存随部署身份变化而失效，不跨主机复用。
+
 ### 远端模型与凭据配置（v0.27.2）
 
 - 远端配置页的「远端模型」区读取远端 `llm-pi-ai` 设置与 `credentials.describe`，显示提供方、模型数与凭据是否配置，不显示密钥。
@@ -101,7 +110,7 @@
 - **重连时不再整页消失**：`RemoteControlStore.autoConnect()` 重连期间会把 `view.phase` 设为 `connecting`，耗尽后退到 `disconnected`，同时保留上次确认的 `runtime`。远端创作页在已有缓存快照时，这两种 phase 继续渲染工作区和当前会话，不再显示全屏门禁。
 - **内联提示与只读保护**：composer 上方显示「正在连接远端… 已显示上次确认的内容。」（或 Host 给出的重试进度）；断开时显示 Host 消息或「远端连接已断开；已显示上次确认的内容，可重新连接。」并提供「重新连接」按钮。连接恢复前 `ready` 仍为 false，发送、停止、清空队列等写操作禁用。
 - **已加载消息保留**：`RemoteChatWindow` 只在会话 / 对话变化时重建；`ready → connecting → ready` 期间保留已加载消息，观察流恢复后继续合并新帧。重试观察错误时清除过期错误并重新订阅。
-- **仍走门禁的状态**：`auth-required` / `incompatible` / `needs-update` / `error` 即使有缓存也显示全屏门禁并优先引导远端配置；没有任何缓存时仍显示一次「正在读取远端工作区」。
+- **仍走门禁的状态**：`auth-required` / `incompatible` / `needs-update` / `error` 即使有缓存也显示全屏门禁并优先引导远端配置；没有任何缓存时显示工作区骨架（见 v0.29.1）。
 - **真实远端只读核对**：使用临时状态副本连接 `devbox_sg` / `remote-primary`（v0.27.4），真实 `connect()` 耗时 13.07s、重连 12.62s；断开后 Host status 仍保留 runtime（2 个会话），可直接预填 `RemoteSessionStore`；重连前后 runtime 稳定。未发送业务动作、未重启 / 升级远端。
 
 ### 重新进入与快照复用（v0.27.9）
@@ -110,7 +119,7 @@
 - **首帧渲染**：`RemoteCreatePage` 从 store 快照初始化 loading 与当前会话（优先 activeConversationId，否则最近会话），重新进入时直接渲染工作区，不再先显示全屏「正在读取远端工作区」。
 - **后台刷新**：`loadInitial()` 仍请求最新 `api.snapshot()` 并替换快照；失败时保留已渲染的 Host 快照并显示内联错误。
 - **真实远端只读核对**：`devbox_sg` / `remote-primary`（v0.27.4）连接后连续两次 Host status 的 `runtime` 稳定存在；用该 runtime 预填 `RemoteSessionStore` 无需网络、耗时 0.5ms，含 2 个会话。未发送业务动作、未重启 / 升级远端。
-- **边界**：首次进入且 Host 尚无任何缓存快照、或 DSH Host 重启后首次进入，仍会显示一次加载。
+- **边界**：v0.29.1 起浏览器缓存覆盖 DSH Host 重启后的首次进入；仍完全没有任何缓存时显示工作区骨架而非整屏旋转器。
 
 ### Composer 会话状态与操作入口（v0.27.8）
 

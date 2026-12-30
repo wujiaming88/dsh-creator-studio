@@ -1,5 +1,7 @@
-# 实现说明 · v0.29.0 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
+# 实现说明 · v0.29.1 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.29.1 远端工作区先展示、后台刷新**：`RemoteSessionStore` 构造函数接收 `hostId`，`replace()` 成功后按 `creator-studio.remote.snapshot.v1.<hostId>` 将上次确认快照写入 `localStorage`（校验 deploymentId / 基本结构，超过 1.5M 字符或 quota 错误则忽略；不保存草稿 / 密钥）。`client/factory.tsx` 创建 / 重置 store 时优先用 `RemoteView.runtime`，否则读取与当前部署身份一致的浏览器缓存；`remote/create-page.tsx` 把 `RemoteView.runtime` 作为只读 fallback 立即渲染并同步进 store，初始当前会话同时参考 fallback，后台仍请求最新快照并显示「正在后台刷新远端工作区… 当前显示上次确认的内容。」。没有任何缓存时渲染 `.cs-remoteSkeleton` 工作区骨架（主机名 + 上下文胶囊 / 消息 / composer 占位），不再整屏 spinner；初始加载期间跳过重复的 `refreshFor`。`remote/styles.ts` 新增骨架局部样式与 `prefers-reduced-motion` 降级，无新颜色 token。插件 `0.29.1`，远端运行时保持 `0.28.3`。
+>
 > **v0.29.0 控件优先与图标系统**：`package.json` 新增 `lucide-react`；`src/client/icons.ts` 改为本地语义注册表（`ICONS` / `ICON_NAMES`），`ui-kit.tsx` 新增 Radix `Tabs` / `Tooltip`、`InfoTip`、`Stat`，`Badge` / `Chip` 支持 `icon`。`remote/config-page.tsx` 用 `Tabs` 替换手写 tab 按钮、`Stat` 呈现模型概览、图标 `Chip` / `Badge` 承载元数据、`InfoTip` 收起解释文字；`pages-studio.tsx` Bot 模型改为图标 `Chip`、Skill 版本徽标补图标；`pages-create.tsx` / `work-location.tsx` 的长说明改为 `InfoTip`。`styles.ts` 新增 `.cs-tooltip*` / `.cs-stat*` / `.cs-tabs*`，`remote/styles.ts` 调整配置页图标布局；无新颜色 token。插件 `0.29.0`，远端运行时保持 `0.28.3`。
 >
 > **v0.28.6 缩短托管远端建连**：`RemoteServiceManager.serviceInfo()` 由「probe + 读取 info」合并为一次 SSH（shell 内校验 root 后直接调用远端 Node 读取 `service.json`；Node 不存在输出 `null`），`LocalRemoteController.connect()` 首次登录直接复用刚读取的 `info.token`，后续读取 token 仍重新执行 `serviceInfo()` 核验服务。实测 `devbox2` 完整连接从 5.0–5.5 秒降至约 2.3 秒（多轮 2.28–3.12 秒）。插件 `0.28.6`，远端运行时保持 `0.28.3`。

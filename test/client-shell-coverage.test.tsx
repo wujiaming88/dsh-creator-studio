@@ -328,6 +328,22 @@ describe('unified shell edge coverage', () => {
     expect((screen.getByRole('textbox', { name: '给 Bot 发消息' }) as HTMLTextAreaElement).disabled).toBe(true);
   });
 
+
+  it('restores the cached remote workspace after a Host restart when status has no runtime snapshot', async () => {
+    const local = localFixture();
+    const remote = remoteFixture();
+    remote.view.runtime = remote.snapshot;
+    const first = render(<ui.App __api={local.api} __remoteApi={remote.api} __initialLocation="remote" />);
+    await screen.findByRole('textbox', { name: '给 Bot 发消息' });
+    first.unmount();
+    remote.view.runtime = undefined;
+    remote.view.phase = 'connecting';
+    remote.view.message = '正在连接远端…';
+    render(<ui.App __api={local.api} __remoteApi={remote.api} __initialLocation="remote" />);
+    expect(await screen.findByRole('textbox', { name: '给 Bot 发消息' })).toBeTruthy();
+    expect(screen.getByText('正在连接远端… 已显示上次确认的内容。')).toBeTruthy();
+    expect(screen.queryByText('正在读取远端工作区')).toBeNull();
+  });
   it('keeps remote messages and avoids the empty-session notice when switching sidebar pages', async () => {
     const local = localFixture();
     const remote = remoteFixture();

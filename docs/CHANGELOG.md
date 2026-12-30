@@ -2,6 +2,13 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.29.1：远端创作页先展示、后台刷新
+
+- **问题**：Host 的 `runtime` 快照只保存在 Host 进程内存。DSH 重载或 Host 重启后，`RemoteSessionStore` 可能在 Host 快照到达之前创建；原逻辑只在首次创建 store 时预填，导致 Host 已就绪但 store 为空，打开创作页仍整屏显示「正在读取远端工作区」旋转器。首次冷启动也没有任何工作区线索。
+- **修复**：`RemoteSessionStore` 按 hostId + deploymentId 在 `localStorage` 缓存最后一次确认的远端快照（拒绝不匹配 / 损坏 / 超限数据，不保存草稿或密钥）；factory 创建 store 时优先用 `RemoteView.runtime`，否则读取缓存；`RemoteCreatePage` 将 `RemoteView.runtime` 作为只读 fallback 立即渲染并同步进 store，随后在后台请求最新快照。已有快照时在 composer 上方显示「正在后台刷新远端工作区… 当前显示上次确认的内容。」。
+- **冷启动骨架**：完全没有缓存时不再显示整屏旋转器，而是渲染保留主机名与「正在读取远端工作区」状态的工作区骨架（上下文胶囊、消息、composer 占位），后台读取完成后直接替换为真实内容。
+- **并发去重**：fallback 数据触发当前会话回退时，初始加载期间不额外调用 `refreshFor`，避免同一目标重复请求；`getRemoteSessionStore` / 部署身份重置后的 store 继续绑定缓存键。
+- **版本**：插件 `0.29.1`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与远端协议不变。
 ## v0.29.0：控件优先与图标系统
 
 - **规范固化**：配置、状态与元数据不再以纯文本标签或整段平铺文本承载；可选项 / 开关 / 页内切换使用 `Select` / `Switch` / `SegmentedControl` / `Tabs` 等控件；简单说明改用 `InfoTip` / `Tooltip`，概览数字用 `Stat`，状态与元数据用带 `icon` 的 `Badge` / `Chip`。规则写入 [AGENTS.md](../AGENTS.md)、[DESIGN.md](../DESIGN.md)、[docs/COMPONENTS.md](COMPONENTS.md) 与设计 / 组件契约测试。

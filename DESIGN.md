@@ -121,8 +121,10 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.29.0（暖纸与墨绿 · 控件优先与图标系统）
+# 雕龙阁 Design System · v0.29.1（暖纸与墨绿 · 远端工作区先展示、后台刷新）
 
+> **v0.29.1：远端创作页先展示、后台刷新。** 打开远端工作区时先显示上次确认的浏览器 / Host 快照并在后台刷新；没有任何缓存时显示带主机信息的工作区骨架（上下文胶囊、消息、composer 占位），不再整屏旋转器。复用既有暖纸墨绿 token 与卡片 / 胶囊体系，新增 `.cs-remoteSkeleton*` 局部骨架类，无新颜色 token；真实窗口截图待补。
+>
 > **v0.29.0：控件优先、图标承载信息。** 新增本地 Lucide 图标注册表（`src/client/icons.ts`，页面禁止手绘 SVG）与 `Tabs` / `TabPanel` / `Tooltip` / `InfoTip` / `Stat` 组件，`Badge` / `Chip` 支持 `icon`。远端配置页改为 Radix `Tabs` + 图标胶囊 + `Stat` 概览 + `InfoTip` 说明；Bot / Skill / 创作页与工作位置说明同步改为图标胶囊 / 提示。新增 `.cs-tooltip*` / `.cs-stat*` / `.cs-tabs*` 局部样式；无新颜色 token、字体或阴影体系。真实窗口截图待补。
 >
 > **v0.28.6：缩短托管远端建连耗时。** 无界面样式 / 组件 API 变更；优化本地 Host 的 SSH 服务信息读取与首次令牌复用。
@@ -249,6 +251,11 @@ components:
 - **图标是信息的载体。** 图标统一从 `Icon` 读取，语义名称在 [`src/client/icons.ts`](src/client/icons.ts) 注册（Lucide，ISC / Feather MIT，许可见 [docs/THIRD-PARTY-NOTICES.md](docs/THIRD-PARTY-NOTICES.md)）；页面不得手写 SVG path 或直接 import 图标包。简单说明用 `InfoTip` / `Tooltip`，状态与元数据用 `Badge` / `Chip` + `icon`，概览数字用 `Stat`，页内切换用 `Tabs`。
 - **图标不单独承担重要信息。** 仅图标按钮必须有 `label`（`aria-label`）与 `title`；只靠颜色或图标无法表达的阶段 / 状态仍保留可见文字或 `aria-label` / 提示。工具提示只放简短解释，不放错误详情或关键操作。
 - **开源基元留在仓库内。** 交互基于 `radix-ui`（Dialog / AlertDialog / Switch / Tabs / Tooltip），视觉由 `ui-kit.tsx` 与 `styles.ts` 的 token 统一承载；新增或修改控件先扩展 kit、图标注册表与许可记录，再在页面复用。
+
+### 远端工作区加载（v0.29.1）
+
+- 远端创作页优先用上次确认的快照（Host `runtime` 或按 hostId + deploymentId 缓存的浏览器快照）渲染真实工作区，后台 `snapshot` 刷新期间只在 composer 上方显示内联 `Notice`，不把页面替换成整屏 spinner。缓存键只包含已确认快照，不保存未发送草稿或密钥。
+- 没有任何缓存时渲染 `.cs-remoteSkeleton`：保留主机名、「正在读取远端工作区」与「后台加载」提示，以及上下文胶囊、消息、composer 的结构占位；读取完成后直接替换为真实内容。骨架动画遵循 `prefers-reduced-motion`。
 
 ### 外壳与导航
 

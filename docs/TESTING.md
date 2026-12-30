@@ -1,5 +1,15 @@
-# 测试与验证（v0.29.0 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.29.1 · 远端 ACP 2.0 执行运行时）
 
+## v0.29.1 远端工作区先展示、后台刷新（2026-12-30）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1311 tests** 全部通过；statements **95.83%** / branches **90.07%** / functions **96.42%** / lines **98.48%**；本次变更可执行行覆盖率 **100%（78 / 78）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **快照缓存**：`client-remote-create-edge.test.tsx` 新增按 hostId + deploymentId 校验、损坏 JSON 移除、deployment 不匹配拒绝、localStorage 不可用 / 无 storage 不阻塞渲染、超 1.5M 字符移除缓存、quota 错误忽略等测试；`client-shell-coverage.test.tsx` 新增 DSH Host 重启后 status 无 runtime 时从浏览器缓存恢复工作区的测试。
+- **即时展示与后台刷新**：Host `runtime` fallback 立即渲染（不等待 API / store），后台请求未返回时显示「正在后台刷新远端工作区… 当前显示上次确认的内容。」；后台刷新完成后提示消失、快照替换；初始加载期间不因当前会话回退重复调用 `refreshFor`。
+- **冷启动骨架**：无 runtime 且无浏览器缓存时渲染 `.cs-remoteSkeleton`，保留主机名、「正在读取远端工作区」与后台加载标签、上下文胶囊 / 消息 / composer 占位；读取失败显示「没能读取远端工作区」并支持前往远端配置 / 重新读取；无 runtime 的失败与重试用例已同步。
+- **真实窗口**：自动化与 DOM 行为通过；真实 DSH 窗口重载与截图验收见 [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) 的 v0.29.1 段。
+- **版本**：插件 `0.29.1`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+
+以下 v0.29.0 及更早记录保留当时事实与哈希，不作为 v0.29.1 的自动化结果。
 ## v0.29.0 控件优先与图标系统（2026-12-30）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1305 tests** 全部通过；statements **95.81%** / branches **90.01%** / functions **96.41%** / lines **98.47%**；本次变更可执行行覆盖率 **100%（346 / 346）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

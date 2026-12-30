@@ -1,6 +1,8 @@
 import type { Conversation, CreationRecord, StudioData, TaskBrief } from '../src/shared/types';
 import { createSeedData } from '../src/host/seed';
 import { TEST_TEXT_MODEL } from './deterministic-model';
+import { afterEach } from 'vitest';
+import { clearCachedRemoteSnapshots } from '../src/client/remote/session-store';
 
 // Radix Switch renders a hidden form input (sized via ResizeObserver) when it
 // sits inside a <form>. jsdom, unlike DSH Desktop's browser, has no
@@ -14,6 +16,10 @@ if (typeof window !== 'undefined' && typeof (window as any).ResizeObserver === '
   (window as any).ResizeObserver = ResizeObserverStub;
   (globalThis as any).ResizeObserver = ResizeObserverStub;
 }
+
+// Browser snapshot caches are an enhancement; clear them between tests so one
+// fixture cannot seed the next test's workspace.
+afterEach(() => { clearCachedRemoteSnapshots(); });
 
 export const UI_NOW = '2026-03-03T08:00:00.000Z';
 

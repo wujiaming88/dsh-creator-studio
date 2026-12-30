@@ -186,6 +186,43 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     );
   }
 
+  /** 首次没有缓存时先渲染工作区骨架，保留页面结构与已知主机信息。 */
+  function RemoteWorkspaceSkeleton({ hostName }: any) {
+    return (
+      <div className="cs-remoteSkeleton" role="status" aria-label="正在读取远端工作区" aria-live="polite">
+        <div className="cs-remoteSkeletonStatus">
+          <Spinner size={16} />
+          <div className="cs-remoteSkeletonStatusCopy">
+            <span className="cs-remoteSkeletonTitle">正在读取远端工作区</span>
+            <span className="cs-remoteSkeletonSub">{hostName ? `${hostName} · 正在同步任务与对话` : '正在同步任务与对话'}</span>
+          </div>
+          <span className="cs-remoteSkeletonTag"><Icon name="refresh" size={12} />后台加载</span>
+        </div>
+        <div className="cs-remoteSkeletonStage" aria-hidden="true">
+          <div className="cs-remoteSkeletonContext"><span /><span /><span /><span /></div>
+          <div className="cs-remoteSkeletonChat">
+            <div className="cs-remoteSkeletonMessage">
+              <span className="cs-remoteSkeletonAvatar" />
+              <div className="cs-remoteSkeletonMessageCopy"><span className="cs-remoteSkeletonLine cs-remoteSkeletonLine--short" /><span className="cs-remoteSkeletonLine" /><span className="cs-remoteSkeletonLine cs-remoteSkeletonLine--medium" /></div>
+            </div>
+            <div className="cs-remoteSkeletonMessage cs-remoteSkeletonMessage--user">
+              <div className="cs-remoteSkeletonMessageCopy"><span className="cs-remoteSkeletonLine cs-remoteSkeletonLine--medium" /><span className="cs-remoteSkeletonLine cs-remoteSkeletonLine--short" /></div>
+            </div>
+            <div className="cs-remoteSkeletonMessage">
+              <span className="cs-remoteSkeletonAvatar" />
+              <div className="cs-remoteSkeletonMessageCopy"><span className="cs-remoteSkeletonLine cs-remoteSkeletonLine--short" /><span className="cs-remoteSkeletonLine" /><span className="cs-remoteSkeletonLine cs-remoteSkeletonLine--medium" /></div>
+            </div>
+          </div>
+          <div className="cs-remoteSkeletonComposer">
+            <span className="cs-remoteSkeletonAttach" />
+            <span className="cs-remoteSkeletonInput"><span /><span /></span>
+            <span className="cs-remoteSkeletonSend" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   function RemoteCreateInner(props: any) {
     const api: RemoteApi = props.api;
     const view: RemoteView = props.view;
@@ -193,15 +230,19 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     const notify = typeof props.notify === 'function' ? props.notify : () => {};
     const locationPicker = props.locationPicker;
     const onManage = props.onManage;
+    const expectedDeployment = view.capabilities?.deploymentId ?? view.host?.deploymentId;
+    const runtimeFallback = view.phase === 'ready' && view.host?.id && view.runtime
+      && (!expectedDeployment || view.runtime.deploymentId === expectedDeployment) ? view.runtime : null;
     const [sessionStore, setSessionStore] = useState(props.store || null);
-    const [current, setCurrent] = useState(() => initialConversationId(sessionStore, props.__initialCurrent));
+    const [current, setCurrent] = useState(() => initialConversationId({ snapshot: sessionStore?.snapshot || runtimeFallback }, props.__initialCurrent));
     const [loading, setLoading] = useState(() => !sessionStore?.snapshot);
+    const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState('');
     const [connection, setConnection] = useState('connected' as 'connected' | 'reconnecting' | 'disconnected');
     const [connectionError, setConnectionError] = useState('');
     const [busy, setBusy] = useState(false);
     const [confirm, setConfirm] = useState(null as any);
-    const initialConversation = sessionStore?.snapshot?.data?.conversations?.find((item: any) => item.id === current && !item.archivedAt) || null;
+    const initialConversation = (sessionStore?.snapshot?.data?.conversations || runtimeFallback?.data?.conversations || []).find((item: any) => item.id === current && !item.archivedAt) || null;
     const initialChatKey = `${current || 'new'}:${initialConversation?.sessionId || ''}`;
     const [chatWindow, setChatWindow] = useState(() => sessionStore ? sessionStore.chatWindow(initialChatKey) : new RemoteChatWindow());
     const [chatRevision, setChatRevision] = useState(0);
@@ -227,7 +268,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     activeRef.current = active;
 
     const ready = view.phase === 'ready' && Boolean(view.host) && Boolean(sessionStore);
-    const snapshot = sessionStore?.snapshot || null;
+    const snapshot = sessionStore?.snapshot || runtimeFallback;
     const data = snapshot?.data;
     const runtimeCatalog = data?.runtimeCatalog;
     const conversations = data?.conversations || [];
@@ -296,7 +337,8 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
         setLoading(false);
         return;
       }
-      setLoading(!store.snapshot);
+      setLoading(!store.snapshot && !runtimeFallback);
+      setRefreshing(true);
       setError('');
       try {
         let target = currentRef.current;
@@ -326,8 +368,15 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
         if (isTransportError(failure)) return;
         setError(messageOf(failure, '读取远端工作区失败。'));
         setLoading(false);
+      } finally {
+        if (generation === loadGeneration.current) setRefreshing(false);
       }
     }
+
+    useEffect(() => {
+      const store = sessionStoreRef.current;
+      if (store && !store.snapshot && runtimeFallback) store.replace(runtimeFallback);
+    }, [sessionStore, runtimeFallback]);
 
     useEffect(() => {
       void loadInitial();
@@ -355,7 +404,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
         if (next !== current) {
           currentRef.current = next;
           setCurrent(next);
-          if (next) void refreshFor(next);
+          if (next && !loading && !refreshing) void refreshFor(next);
         }
       }
     }, [data, current]);
@@ -1047,6 +1096,9 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
     } else if (view.message) {
       composerNoticeList.push(<Notice key="view-message" tone="info" icon="info">{view.message}</Notice>);
     }
+    if (refreshing && normalized && !cachedReconnect) {
+      composerNoticeList.push(<Notice key="background-refresh" tone="info" icon="refresh">正在后台刷新远端工作区… 当前显示上次确认的内容。</Notice>);
+    }
     if (connection === 'reconnecting') composerNoticeList.push(<Notice key="connection" tone="info" icon="refresh">远端观察暂时中断，正在自动重新连接…</Notice>);
     else if (connection === 'disconnected') composerNoticeList.push(<Notice key="connection" tone="warning" icon="alert" action={<Button size="sm" icon="refresh" onClick={() => { void retryChat(); }}>重新连接</Button>}>{connectionError || '远端观察已断开。'}</Notice>);
     if (error) composerNoticeList.push(<InlineError key="page-error">{error}</InlineError>);
@@ -1287,10 +1339,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       if (loading) {
         return (
           <RemotePageFrame locationPicker={locationPicker} title="创作" eyebrow="远端" onManage={onManage}>
-            <div className="cs-loadingScreen" role="status">
-              <Spinner size={22} />
-              <div className="cs-loadingTitle">正在读取远端工作区</div>
-            </div>
+            <RemoteWorkspaceSkeleton hostName={view.host?.name || ''} />
           </RemotePageFrame>
         );
       }

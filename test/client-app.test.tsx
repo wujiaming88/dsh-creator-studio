@@ -126,7 +126,14 @@ describe('App shell and navigation', () => {
     expect(expand.getAttribute('aria-expanded')).toBe('false');
     expect(window.localStorage.getItem('creator-studio.sidebar.collapsed')).toBe('1');
     expect(navButton('远端').getAttribute('aria-label')).toBe('远端');
-    expect(navButton('远端').getAttribute('title')).toBe('远端');
+    expect(navButton('远端').getAttribute('title')).toBeNull();
+    fireEvent.focus(navButton('远端'));
+    await waitFor(() => {
+      const tip = document.querySelector('.cs-tooltip');
+      expect(tip?.textContent).toBe('远端');
+      expect(tip?.getAttribute('data-side')).toBe('right');
+      expect(tip?.closest('.cs-tooltipHost')?.closest('.cs-shell')).toBeTruthy();
+    }, { timeout: 1500 });
     fireEvent.click(navButton('远端'));
     expect(screen.getByRole('heading', { name: '远端配置' })).toBeTruthy();
     expect(sidebar?.classList.contains('cs-sidebar--collapsed')).toBe(true);

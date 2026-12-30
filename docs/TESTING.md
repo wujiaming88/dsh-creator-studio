@@ -1,5 +1,14 @@
-# 测试与验证（v0.29.5 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.29.6 · 远端 ACP 2.0 执行运行时）
 
+## v0.29.6 折叠导航图标提供提示（2026-12-30）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1315 tests** 全部通过；statements **95.86%** / branches **90.13%** / functions **96.43%** / lines **98.5%**；本次变更可执行行覆盖率 **100%（13 / 13）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **折叠态导航提示**：`client-app.test.tsx` 在侧栏收起后聚焦「远端」导航按钮，验证共享 `Tooltip` 打开，`data-side="right"`，浮层位于 `.cs-shell` 内的 `.cs-tooltipHost`，文本为「远端」；同时验证收起态导航按钮不再带原生 `title`，`aria-label` 仍保留，点击后正常切换到远端配置页。
+- **回归**：`client-ui-kit.test.tsx` 的 Tooltip / InfoTip 作用域与延迟内容绑定测试通过；组件契约、设计契约与原有导航 / 路由测试通过；展开态直接渲染按钮、不挂 Tooltip。
+- **真实窗口**：自动化与 DOM 行为通过；DSH 窗口当前仍在用户活跃使用，未重载窗口、未执行真窗截图，状态为「有条件通过 · 真实窗口截图待补」，视觉证据沿用 `v0273`。待 DSH 空闲后补拍：折叠导航图标悬停 / 聚焦的右侧深色提示（含带数量示例），以及 v0.29.5 运行中任务 InfoTip、v0.29.4 后台刷新 quiet 状态。
+- **版本**：插件 `0.29.6`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+
+以下 v0.29.5 及更早记录保留当时事实与哈希，不作为 v0.29.6 的自动化结果。
 ## v0.29.5 提示浮层继承主题 token（2026-12-30）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1315 tests** 全部通过；statements **95.86%** / branches **90.12%** / functions **96.43%** / lines **98.5%**；本次变更可执行行覆盖率 **100%（48 / 48）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

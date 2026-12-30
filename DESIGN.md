@@ -121,8 +121,10 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.29.5（暖纸与墨绿 · 提示浮层留在壳内主题作用域）
+# 雕龙阁 Design System · v0.29.6（暖纸与墨绿 · 折叠导航提供可读提示）
 
+> **v0.29.6：折叠导航提供可读提示。** 侧栏收起为图标轨道后，四个导航按钮用共享 `Tooltip`（`side='right'`、`align='center'`、250ms）在悬停 / 聚焦时显示入口名称；有待处理数量时显示「Skill · 2 项待发布」/「创作 · 1 项待确认」。移除导航按钮的原生 `title`，避免不显示 / 延迟不一致和双提示；`aria-label`（含数量）继续保留。沿用 v0.29.5 的壳内 `.cs-tooltipHost` 深墨浮层，无新 token；真实窗口截图待补。
+>
 > **v0.29.5：提示浮层继承主题 token，不再透明叠加。** `Tooltip` / `InfoTip` 之前用 Radix Portal 直接挂到 `document.body`，脱离了 `.cs-shell` 的 CSS 变量作用域，`background: var(--cs-ink)` 与 `color: var(--cs-ink-bone)` 失效，在浅色内容上呈现透明底并与下层文字 / 按钮叠加。现在两者都渲染一个壳内 `.cs-tooltipHost` 固定图层并把 Portal 挂进去，继承 `--cs-*` token，得到不透明的深墨底与浅纸色文字、阴影和箭头；无新颜色 token；真实窗口截图待补。
 >
 > **v0.29.4：提示体系与后台刷新降噪。** 建立按重要性（quiet / inline / strong）与类型（neutral / info / success / warning / error）划分的提示规范；`Notice` 统一支持 `tone` + `prominence` 与读屏语气，新增可复用 `Toast`；后台刷新从 composer 上方横幅降为标题旁 quiet 状态「正在后台刷新…」，不打断输入。新增 `.cs-inlineNotice--quiet` / `--strong`、tone 变体和 `.cs-toastBody` / toast tone 样式；无新颜色 token；真实窗口截图待补。

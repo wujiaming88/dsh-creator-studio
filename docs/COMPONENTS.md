@@ -1,12 +1,12 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：**v0.29.5（提示浮层留在壳内主题作用域）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)，图标唯一来源是 [`src/client/icons.ts`](../src/client/icons.ts)（Lucide，许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：**v0.29.6（折叠导航提供可读提示）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)，图标唯一来源是 [`src/client/icons.ts`](../src/client/icons.ts)（Lucide，许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 0. v0.24.0 创作页 Bot 直聊组件组合
 
 ### v0.26.0 统一外壳、工作位置与共享创作界面
 
-应用只有一个外壳和四个侧栏入口：**创作 / Bot / Skill / 远端**；没有顶部「本地创作 / 远端创作」切换条，也没有独立远端创作页 / 远端页头 tab / 旧远端布局 CSS。桌面侧栏主导航可收起为 68px 图标轨道（`.cs-sidebar--collapsed`），切换按钮 `.cs-sidebarToggle` 位于 `.cs-sidebarHead` 品牌行右侧，偏好存 `creator-studio.sidebar.collapsed`；收起时仅保留品牌标、图标与计数徽标，导航按钮仍保留 `aria-label` / `title`；≤860px 保持顶部横向导航并隐藏切换按钮。`src/client/factory.tsx` 负责导航、工作位置状态、远端 `RemoteControlStore`、本地草稿 map 与独立错误边界；本地 snapshot 失败时仍渲染外壳、工作位置选择器与远端配置入口。`VisibilityScope({ active, children })` 仍是共享 kit 的可见性边界（inactive 时 Modal / Drawer / ConfirmDialog 不渲染 Portal、不获取焦点）。
+应用只有一个外壳和四个侧栏入口：**创作 / Bot / Skill / 远端**；没有顶部「本地创作 / 远端创作」切换条，也没有独立远端创作页 / 远端页头 tab / 旧远端布局 CSS。桌面侧栏主导航可收起为 68px 图标轨道（`.cs-sidebar--collapsed`），切换按钮 `.cs-sidebarToggle` 位于 `.cs-sidebarHead` 品牌行右侧，偏好存 `creator-studio.sidebar.collapsed`；收起时仅保留品牌标、图标与计数徽标；导航按钮保留 `aria-label`（含数量），并通过共享 `Tooltip`（`side='right'`）在悬停 / 聚焦时显示入口名与待处理数量（如「Skill · 2 项待发布」），不再使用原生 `title`；展开态不显示提示。≤860px 保持顶部横向导航并隐藏切换按钮。`src/client/factory.tsx` 负责导航、工作位置状态、远端 `RemoteControlStore`、本地草稿 map 与独立错误边界；本地 snapshot 失败时仍渲染外壳、工作位置选择器与远端配置入口。`VisibilityScope({ active, children })` 仍是共享 kit 的可见性边界（inactive 时 Modal / Drawer / ConfirmDialog 不渲染 Portal、不获取焦点）。
 
 - **工作位置（`work-location.tsx`）**：紧凑 `Button` 触发器 + 绝对定位弹层（`role="dialog" aria-label="工作位置"`），显示「此计算机 / SSH（主机列表）/ 管理远端…」。主机行用 `aria-pressed`，状态用文字 + 小圆点；Esc / 外部点击关闭、触发按钮带 `aria-haspopup` / `aria-expanded`。可保存 / 发现多台主机，但单活跃远端；无主机时显示「还没有配置远端主机」与配置入口。样式只用暖纸墨绿 token（`.cs-workLocation*` 在 `styles.ts`）。
 - **共享 `CreateWorkspace`（`pages-create.tsx`）**：props 除原有本地行为外，支持 `chat`、`artifactHref` / `artifactAvailable` / `loadArtifactText`、`draftController`、`composerDisabled`、`specLocked`、`locationPicker`、`extraContext`、`titleStatus`、`composerNotices`、`extraComposerActions`、`taskExtras`、`stageForCreation`、`archiveBlocked`。本地 `CreatePage` 包装保留 `useConversation` / `usePendingQuestion` 与本地 artifact URL；`factory` 以受控 `draftController` 按对话保留本地草稿。远端适配器传入远程 chat、CAS `runAction`、远端交互弹窗、Preset、停止 / 队列 / 放弃与权威 `archiveBlocked`；不再复制消息流、composer、任务 / 对话 Drawer 或预览 Modal。
@@ -200,7 +200,8 @@ export function createExamplePages(React: any, core: any) {
 
 ## 7. 版本记录
 
-- **v0.29.5（当前）**：`Tooltip` / `InfoTip` 的 Portal 改挂到壳内 `.cs-tooltipHost` 固定图层，继承 `.cs-shell` 的 `--cs-*` token；修复浮层直接挂 body 导致背景透明、与下层文字 / 按钮叠加不可读。无新 token。
+- **v0.29.6（当前）**：折叠侧栏的四个主导航图标在悬停 / 聚焦时用共享 `Tooltip` 显示入口名与待处理数量（如「Skill · 2 项待发布」），`aria-label` 保留、移除原生 `title`；复用 `.cs-tooltipHost` / 既有 token，无新样式体系。
+- **v0.29.5**：`Tooltip` / `InfoTip` 的 Portal 改挂到壳内 `.cs-tooltipHost` 固定图层，继承 `.cs-shell` 的 `--cs-*` token；修复浮层直接挂 body 导致背景透明、与下层文字 / 按钮叠加不可读。无新 token。
 - **v0.29.4**：建立提示体系：`Notice` 支持 `tone`（neutral / info / success / warning / error，兼容 warn / danger）与 `prominence`（quiet / inline / strong）及读屏语气；新增可复用 `Toast`；后台刷新改为页头标题旁 quiet 状态，不占 composer 上方。新增 `.cs-inlineNotice--quiet` / `--strong`、tone 变体与 `.cs-toastBody` / toast tone 样式；无新 token。
 - **v0.29.3**：桌面主导航可收起为 68px 图标轨道并以按钮切换；收起时只保留品牌标、导航图标与计数徽标，导航按钮保留 `aria-label` / `title`，偏好持久化，窄屏保持横向导航。新增 `sidebarCollapse` / `sidebarExpand` 图标与 `.cs-sidebarHead` / `.cs-sidebarToggle` / `.cs-sidebarToggleLabel` / `.cs-sidebar--collapsed` 局部样式；无新 token。
 - **v0.29.2**：`Tooltip` / `InfoTip` 支持 `heading`、`align`、`delayDuration`；远端配置页「运行中任务」改为紧邻 InfoTip + 右侧顶部对齐的结构化提示，不遮挡主机标题与徽标；默认延迟改为 250ms。

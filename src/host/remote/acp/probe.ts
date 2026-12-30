@@ -28,7 +28,7 @@ export async function ACP_V2_SESSION_PROBE(input: ProbeInput): Promise<ProbeCata
   const conn = app.connect(stream);
   let sessionId = '';
   try {
-    const init = await withTimeout(conn.agent.request('initialize', { protocolVersion: 2, info: { name: 'creator-studio', version: '0.29.5' }, capabilities: {} }), 60000, 'ACP initialize');
+    const init = await withTimeout(conn.agent.request('initialize', { protocolVersion: 2, info: { name: 'creator-studio', version: '0.29.6' }, capabilities: {} }), 60000, 'ACP initialize');
     if ((init as any)?.protocolVersion !== 2) throw new Error(`ACP 2.0 协商失败（收到 ${String((init as any)?.protocolVersion)}）`);
     const started = await withTimeout(conn.agent.request('session/new', { cwd: input.cwd, mcpServers: [] }), 60000, 'ACP session/new');
     sessionId = String((started as any)?.sessionId ?? '');

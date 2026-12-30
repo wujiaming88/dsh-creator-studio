@@ -4,9 +4,10 @@
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1302 tests** 全部通过；statements **95.80%** / branches **90.03%** / functions **96.36%** / lines **98.47%**；本次变更可执行行覆盖率 **100%（18 / 18）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
 - **改动**：`RemoteServiceManager.serviceInfo()` 用一次 SSH 完成 root 校验与 `service.json` 读取（Node 不存在输出 `null`）；`LocalRemoteController.connect()` 首次登录复用刚读取的 `info.token`，后续 token 读取仍重新核验服务。新增 `remote-service.test.ts` 断言单次 SSH；`remote-control.test.ts` 断言完整重连只读取一次 serviceInfo，且连接后再次读取 token 仍会校验服务停止并拒绝。
-- **真实 `devbox2` 只读实测（2026-12-30，运行时 0.28.3 / PID 424055）**：单次 SSH 0.62–0.72 秒；远端本机 `/capabilities` 24–28ms、`/snapshot` 488–660ms（304930 bytes）、`/runtimes` 4–10ms。优化前 `LocalRemoteController.connect()` 三次为 5016 / 5550 / 5119ms；优化后三次为 2281 / 2282 / 2353ms。阶段耗时：serviceInfo 694ms、隧道 570ms、client.connect 400ms、snapshot 772ms；首次 token 复用刚读取的值，不再额外 SSH。
+- **真实 `devbox2` 只读实测（2026-12-30，运行时 0.28.3 / PID 424055）**：单次 SSH 0.62–0.72 秒；远端本机 `/capabilities` 24–28ms、`/snapshot` 488–660ms（304930 bytes）、`/runtimes` 4–10ms。优化前 `LocalRemoteController.connect()` 三次为 5016 / 5550 / 5119ms；优化后第一组为 2281 / 2282 / 2353ms，复测为 2876 / 3118 / 2940ms（随 SSH 与快照波动，约 -41%～-55%）。阶段耗时示例：serviceInfo 694ms、隧道 570ms、client.connect 400ms、snapshot 772ms；首次 token 复用刚读取的值，不再额外 SSH。
 - **边界**：测量使用临时本地状态副本，不写入真实远端业务数据、不升级 / 重启远端服务；未改变快速 mux 重连路径，未优化远端 `/snapshot` 生成时间。
 - **版本**：插件 `0.28.6`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与界面不变。
+- **官方包与安装（2026-12-30）**：v0.28.6 已通过 PR [#154](https://github.com/wujiaming88/dsh-creator-studio/pull/154) 合入 main（merge `e4b06fefbd7a558e208cfdd89cbdd3c8ee0b181a`），annotated tag `v0.28.6`；官方 tarball SHA-256 `b55083ec95d80d0fa47663ae6e59dd02c6d0d8d7a008f0c36a74ae906f2e3db0`，解包 plugin version `0.28.6`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.6`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `197c2a7e…` / `a403987f…` / `11824581…` / `48929270…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `197c2a7e…`、archiveHash `11824581…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。
 
 以下 v0.28.5 及更早记录保留当时事实与哈希，不作为 v0.28.6 的自动化结果。
 ## v0.28.5 ACP 会话媒体生成工具（2026-12-29）

@@ -6,8 +6,10 @@
 
 - **诊断**：托管远端每次建连原来要串行发起 6 次独立 SSH（首次 serviceInfo 的 root 校验、环境 probe、service.json 读取，回环隧道，以及 client 首次取 token 时再次 probe + 读取 service.json）；实测 `devbox2` 完整 `connect()` 约 5.0–5.5 秒，其中 SSH 往返约 3.4–3.9 秒。网络本身正常：单次 SSH 约 0.62–0.72 秒，远端本机 `/capabilities` 24–28ms、`/snapshot` 约 0.5 秒。
 - **优化**：`RemoteServiceManager.serviceInfo()` 合并为一次 SSH（解析并校验 root 后直接读取 `service.json`，Node 不存在返回 null）；`LocalRemoteController.connect()` 在首次登录时复用刚刚读取的 `info.token`，之后读取 token 仍重新核验服务状态。快速 mux 重连与失败回退路径不变。
-- **实测**：同一 `devbox2`、同一运行时下，`LocalRemoteController.connect()` 从 5.0–5.5 秒降到 **2.28–2.35 秒**（约 -54%）；剩余约 0.69 秒服务信息 + 0.57 秒隧道 + 0.40 秒客户端握手 + 0.77 秒快照。
+- **实测**：同一 `devbox2`、同一运行时下，`LocalRemoteController.connect()` 从 5.0–5.5 秒降到 **2.3 秒左右**（多轮 2.28–3.12 秒，约 -41%～-55%）；剩余约 0.69 秒服务信息 + 0.57 秒隧道 + 0.40 秒客户端握手 + 0.77 秒快照。
 - **版本**：插件 `0.28.6`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与界面不变。
+
+v0.28.6 已通过 PR [#154](https://github.com/wujiaming88/dsh-creator-studio/pull/154) 合入 main（merge `e4b06fefbd7a558e208cfdd89cbdd3c8ee0b181a`），annotated tag `v0.28.6`；官方 tarball SHA-256 `b55083ec95d80d0fa47663ae6e59dd02c6d0d8d7a008f0c36a74ae906f2e3db0`，解包 plugin version `0.28.6`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.28.6`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `197c2a7e…` / `a403987f…` / `11824581…` / `48929270…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `197c2a7e…`、archiveHash `11824581…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。
 ## v0.28.5：ACP 会话支持媒体生成工具
 
 - **问题**：远端 Codex / Claude Code 会话的 Studio MCP Server 只注册任务书保存与完成工具，工具清单缺少 4 个媒体生成工具，ACP 会话无法生成配图 / 视频 / 音频 / 3D 产物。

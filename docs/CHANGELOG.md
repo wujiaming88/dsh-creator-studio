@@ -9,6 +9,9 @@
 - **冷启动骨架**：完全没有缓存时不再显示整屏旋转器，而是渲染保留主机名与「正在读取远端工作区」状态的工作区骨架（上下文胶囊、消息、composer 占位），后台读取完成后直接替换为真实内容。
 - **并发去重**：fallback 数据触发当前会话回退时，初始加载期间不额外调用 `refreshFor`，避免同一目标重复请求；`getRemoteSessionStore` / 部署身份重置后的 store 继续绑定缓存键。
 - **版本**：插件 `0.29.1`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与远端协议不变。
+
+v0.29.1 已通过 PR [#158](https://github.com/wujiaming88/dsh-creator-studio/pull/158) 合入 main（merge `a7d3925207adc1e520f0c64d49ff03a67d3425f1`），annotated tag `v0.29.1`；官方 tarball SHA-256 `b2069bdc3025d3e62b6f8b81a9765fe95fb09aec228c8607c4a1779ff80aeeb0`，解包 plugin version `0.29.1`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.1`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `fc5ce4c8…` / `601acadc…` / `2da1fa71…` / `fa51627a…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `fc5ce4c8…`、archiveHash `2da1fa71…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（验收时桌面已解锁，但 DSH 窗口有用户活跃会话与运行中任务，为避免打断未重载）。
+
 ## v0.29.0：控件优先与图标系统
 
 - **规范固化**：配置、状态与元数据不再以纯文本标签或整段平铺文本承载；可选项 / 开关 / 页内切换使用 `Select` / `Switch` / `SegmentedControl` / `Tabs` 等控件；简单说明改用 `InfoTip` / `Tooltip`，概览数字用 `Stat`，状态与元数据用带 `icon` 的 `Badge` / `Chip`。规则写入 [AGENTS.md](../AGENTS.md)、[DESIGN.md](../DESIGN.md)、[docs/COMPONENTS.md](COMPONENTS.md) 与设计 / 组件契约测试。

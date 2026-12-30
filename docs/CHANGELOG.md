@@ -2,6 +2,13 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.29.4：提示体系与后台刷新降噪
+
+- **问题**：远端工作区后台刷新只是低优先级活动，却以完整横幅显示在 composer 上方，视觉上抢占主操作区；项目内提示的 tone 只有 warn / info 两种，`tone="warning"` 实际会被当成 info，缺少统一的重要性分层与可复用的一次性反馈组件，容易在不同页面继续出现醒目但不重要的提示。
+- **规范**：在 DESIGN.md 建立「提示与反馈体系」，按重要性规定 quiet（低语状态：后台刷新 / 同步，无边框 / 无底色、附标题或所属区块、不自动朗读，不占 composer / 主操作）、inline（上下文提示）、strong（需行动，带 action）、字段错误（InlineError）、全局一次性反馈（Toast）、解释（Tooltip / InfoTip）、阻断决策（Modal / ConfirmDialog）；类型统一为 neutral / info / success / warning / error，并规定载体选择、位置、去重、读屏语气与复用门禁。
+- **组件**：`Notice` 支持 `tone` + `prominence`（quiet / inline / strong）与 `live`，兼容 `warn` → `warning`、`danger` → `error`；quiet 使用 `aria-live="off"`，error 或 strong warning 为 alert。新增 `Toast` 组件，壳层不再手写 toast 结构；全局 Toast 的类型与图标、标题 / 正文样式可复用。
+- **落地**：`CreateWorkspace` 新增 `titleStatus` 插槽；远端创作页的后台刷新从 composer 上方移到页头标题旁，显示 quiet 状态「正在后台刷新…」，`title` 保留完整说明「正在后台刷新远端工作区… 当前显示上次确认的内容。」，不自动朗读；远端配置页的保存 / 部署 / 运行时成功通知改为 success，待更新 / 提示失败使用 warning。
+- **版本**：插件 `0.29.4`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与远端协议不变。
 ## v0.29.3：主导航可收起为图标轨道
 
 - **交互**：桌面端侧栏品牌行右侧新增「收起」按钮；点击后 220px 侧栏收起为 68px 图标轨道，只保留品牌标、创作 / Bot / Skill / 远端图标与右上角计数徽标；再点展开图标恢复展开态。偏好保存在浏览器 `creator-studio.sidebar.collapsed`（`'1'` / `'0'`），存储不可用时不影响当前会话切换。

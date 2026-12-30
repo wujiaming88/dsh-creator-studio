@@ -1073,6 +1073,11 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
 
     const normalized = normalizedSnapshot();
     const cachedReconnect = Boolean(normalized) && Boolean(view.host) && (view.phase === 'connecting' || view.phase === 'disconnected');
+    const titleStatus = refreshing && normalized && !cachedReconnect ? (
+      <Notice tone="neutral" prominence="quiet" icon="refresh" className="cs-remoteRefreshStatus">
+        <span title="正在后台刷新远端工作区… 当前显示上次确认的内容。">正在后台刷新…</span>
+      </Notice>
+    ) : null;
     const composerNoticeList: any[] = [];
     if (cachedReconnect && view.phase === 'connecting') {
       composerNoticeList.push(
@@ -1095,9 +1100,6 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
       );
     } else if (view.message) {
       composerNoticeList.push(<Notice key="view-message" tone="info" icon="info">{view.message}</Notice>);
-    }
-    if (refreshing && normalized && !cachedReconnect) {
-      composerNoticeList.push(<Notice key="background-refresh" tone="info" icon="refresh">正在后台刷新远端工作区… 当前显示上次确认的内容。</Notice>);
     }
     if (connection === 'reconnecting') composerNoticeList.push(<Notice key="connection" tone="info" icon="refresh">远端观察暂时中断，正在自动重新连接…</Notice>);
     else if (connection === 'disconnected') composerNoticeList.push(<Notice key="connection" tone="warning" icon="alert" action={<Button size="sm" icon="refresh" onClick={() => { void retryChat(); }}>重新连接</Button>}>{connectionError || '远端观察已断开。'}</Notice>);
@@ -1371,6 +1373,7 @@ export function createRemoteCreatePage(React: any, core: any, CreateWorkspace: a
           runtimeContext={runtimeNode}
           modelPicker={modelPickerNode}
           extraContext={presetNode}
+          titleStatus={titleStatus}
           composerNotices={composerNotices}
           extraComposerActions={composerActions}
           onStop={showStop ? () => { void stopCurrentTurn(); } : null}

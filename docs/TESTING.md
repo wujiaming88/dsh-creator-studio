@@ -1,5 +1,15 @@
-# 测试与验证（v0.29.3 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.29.4 · 远端 ACP 2.0 执行运行时）
 
+## v0.29.4 提示体系与后台刷新降噪（2026-12-30）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1314 tests** 全部通过；statements **95.83%** / branches **90.1%** / functions **96.39%** / lines **98.5%**；本次变更可执行行覆盖率 **100%（71 / 71）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **提示组件**：`client-ui-kit.test.tsx` 验证 `Notice` 的 tone（warning / info / success / error，兼容旧 `warn` / `danger`）与 prominence（quiet / inline / strong）类名、图标与读屏语义（quiet 为 `status` + `aria-live="off"`，error / strong warning 为 `alert` + `assertive`）；新增 Toast 渲染测试（success 为 `status` + `polite`，error 为 `alert` + `assertive`）。`ui-kit-contract.test.ts` 将 `Toast` 纳入导出与文档契约。
+- **后台刷新落位**：`client-remote-create-edge.test.tsx` 验证后台刷新状态为 `tone=neutral` + `prominence=quiet`，`aria-live="off"`，位于 `.cs-createTitleRow` 标题行而不是 `.cs-composerNotices`；可见文本为「正在后台刷新…」，`title` 保留完整说明「正在后台刷新远端工作区… 当前显示上次确认的内容。」；刷新完成后状态消失。
+- **配置页语义**：`client-remote-config.test.tsx` 回归通过；保存 / 准备 / 同步 / 运行时完成的成功通知使用 success，部署待确认使用 warning；`tone="warning"` 不再被误渲染为 info。
+- **真实窗口**：自动化与 DOM 行为通过；DSH 窗口当前仍在用户活跃使用，未重载窗口、未执行真窗截图，状态为「有条件通过 · 真实窗口截图待补」，视觉证据沿用 `v0273`。待 DSH 空闲后补拍：标题旁 quiet「正在后台刷新…」且 composer 无横幅、Notice quiet / inline / strong 与 success / warning 对照、成功 / 错误 Toast；并补 v0.29.3 侧栏收起与 v0.29.2 的运行中任务提示。
+- **版本**：插件 `0.29.4`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+
+以下 v0.29.3 及更早记录保留当时事实与哈希，不作为 v0.29.4 的自动化结果。
 ## v0.29.3 主导航可收起为图标轨道（2026-12-30）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1314 tests** 全部通过；statements **95.83%** / branches **90.07%** / functions **96.43%** / lines **98.5%**；本次变更可执行行覆盖率 **100%（58 / 58）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

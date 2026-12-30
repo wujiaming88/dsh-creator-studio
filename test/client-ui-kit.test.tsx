@@ -150,6 +150,11 @@ describe('UI kit · surfaces and labels', () => {
       <div>
         <C.Notice action={<button type="button">去选择</button>}>缺少模型</C.Notice>
         <C.Notice tone="info" icon="check" className="info-note">已就绪</C.Notice>
+        <C.Notice tone="success">已保存</C.Notice>
+        <C.Notice tone="error" prominence="strong">保存失败</C.Notice>
+        <C.Notice tone="neutral" prominence="quiet" icon="refresh">正在后台刷新…</C.Notice>
+        <C.Toast tone="success">已更新</C.Toast>
+        <C.Toast tone="error">更新失败</C.Toast>
         <C.InlineError>上传失败</C.InlineError>
         <C.InlineLoading label="读取模型目录…" />
         <C.EmptyState icon="skill" title="还没有 Skill" description="上传一个试试">附加说明</C.EmptyState>
@@ -158,14 +163,30 @@ describe('UI kit · surfaces and labels', () => {
       </div>,
     );
     const notices = Array.from(container.querySelectorAll('.cs-inlineNotice')) as HTMLElement[];
-    expect(notices[0].className).toBe('cs-inlineNotice cs-inlineNotice--warn');
+    expect(notices[0].className).toBe('cs-inlineNotice cs-inlineNotice--warning');
     expect(notices[0].getAttribute('role')).toBe('status');
+    expect(notices[0].getAttribute('aria-live')).toBe('polite');
     expect(notices[0].querySelector('svg')).toBeTruthy();
-    expect(notices[1].className).toBe('cs-inlineNotice info-note');
+    expect(notices[1].className).toBe('cs-inlineNotice cs-inlineNotice--info info-note');
     expect(notices[1].querySelector('svg')).toBeTruthy();
-    const error = screen.getByRole('alert');
+    expect(notices[2].className).toBe('cs-inlineNotice cs-inlineNotice--success');
+    expect(notices[3].className).toBe('cs-inlineNotice cs-inlineNotice--error cs-inlineNotice--strong');
+    expect(notices[3].getAttribute('role')).toBe('alert');
+    expect(notices[3].getAttribute('aria-live')).toBe('assertive');
+    expect(notices[4].className).toBe('cs-inlineNotice cs-inlineNotice--neutral cs-inlineNotice--quiet');
+    expect(notices[4].getAttribute('role')).toBe('status');
+    expect(notices[4].getAttribute('aria-live')).toBe('off');
+    const toasts = Array.from(container.querySelectorAll('.cs-toast')) as HTMLElement[];
+    expect(toasts).toHaveLength(2);
+    expect(toasts[0].className).toBe('cs-toast cs-toast--success');
+    expect(toasts[0].getAttribute('role')).toBe('status');
+    expect(toasts[0].textContent).toContain('已更新');
+    expect(toasts[1].className).toBe('cs-toast cs-toast--error');
+    expect(toasts[1].getAttribute('role')).toBe('alert');
+    expect(toasts[1].getAttribute('aria-live')).toBe('assertive');
+    const error = screen.getByText('上传失败');
     expect(error.className).toBe('cs-uploadError');
-    expect(error.textContent).toBe('上传失败');
+    expect(error.getAttribute('role')).toBe('alert');
     const loading = container.querySelector('.cs-inlineLoading');
     expect(loading?.getAttribute('role')).toBe('status');
     expect(loading?.textContent).toContain('读取模型目录…');

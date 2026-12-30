@@ -341,9 +341,16 @@ describe('remote creation adapter edge coverage', () => {
     renderPage(f);
     expect(await screen.findByLabelText('给 Bot 发消息')).toBeTruthy();
     expect(screen.queryByText('正在读取远端工作区')).toBeNull();
-    expect(screen.getByText('正在后台刷新远端工作区… 当前显示上次确认的内容。')).toBeTruthy();
+    const status = screen.getByText('正在后台刷新…');
+    expect(status.getAttribute('title')).toBe('正在后台刷新远端工作区… 当前显示上次确认的内容。');
+    const quietNotice = status.closest('.cs-inlineNotice');
+    expect(quietNotice?.classList.contains('cs-inlineNotice--quiet')).toBe(true);
+    expect(quietNotice?.classList.contains('cs-inlineNotice--neutral')).toBe(true);
+    expect(quietNotice?.getAttribute('aria-live')).toBe('off');
+    expect(quietNotice?.closest('.cs-composerNotices')).toBeNull();
+    expect(quietNotice?.closest('.cs-createTitleRow')).toBeTruthy();
     await act(async () => resolveSnapshot(structuredClone(f.snapshot)));
-    await waitFor(() => expect(screen.queryByText('正在后台刷新远端工作区… 当前显示上次确认的内容。')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('正在后台刷新…')).toBeNull());
   });
 
   it('restores the last confirmed snapshot from the browser cache after the Host loses its runtime', () => {

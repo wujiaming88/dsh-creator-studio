@@ -104,7 +104,7 @@ export function createClientPlugin(React: any) {
   const core = createCore(React);
   const studio = createStudioPages(React, core);
   const create = createCreatePages(React, core);
-  const { Icon, Button, Spinner } = core;
+  const { Icon, Button, Spinner, Toast } = core;
   const { RemoteConfigPage } = createRemoteConfigPage(React, core);
   const { RemoteCreatePage } = createRemoteCreatePage(React, core, create.CreateWorkspace);
   const { WorkLocationPicker } = createWorkLocationPicker(React, core);
@@ -539,7 +539,6 @@ export function createClientPlugin(React: any) {
       else if (view === 'skills') page = localUnavailable('Skill');
     }
 
-    const toastIcon = toast?.kind === 'error' ? 'alert' : toast?.kind === 'success' ? 'check' : 'info';
     const errorText = (error: unknown) => error instanceof Error && error.message ? error.message : '页面渲染时发生未知错误。';
 
     return (
@@ -629,12 +628,7 @@ export function createClientPlugin(React: any) {
               </div>
             </div>
           </>
-        {toast ? (
-          <div className={`cs-toast cs-toast--${toast.kind}`} role="status" aria-live="polite">
-            <span className="cs-toastIcon"><Icon name={toastIcon} size={12} /></span>
-            <span>{toast.message}</span>
-          </div>
-        ) : null}
+        {toast ? <Toast tone={toast.kind}>{toast.message}</Toast> : null}
       </div>
     );
   }

@@ -121,8 +121,10 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.29.3（暖纸与墨绿 · 主导航可收起为图标轨道）
+# 雕龙阁 Design System · v0.29.4（暖纸与墨绿 · 统一提示体系）
 
+> **v0.29.4：提示体系与后台刷新降噪。** 建立按重要性（quiet / inline / strong）与类型（neutral / info / success / warning / error）划分的提示规范；`Notice` 统一支持 `tone` + `prominence` 与读屏语气，新增可复用 `Toast`；后台刷新从 composer 上方横幅降为标题旁 quiet 状态「正在后台刷新…」，不打断输入。新增 `.cs-inlineNotice--quiet` / `--strong`、tone 变体和 `.cs-toastBody` / toast tone 样式；无新颜色 token；真实窗口截图待补。
+>
 > **v0.29.3：主导航可收起为图标轨道。** 桌面侧栏在 220px 展开与 68px 图标轨道之间切换，品牌行右侧提供「收起」切换按钮；收起后只显示品牌标、导航图标与计数徽标，导航项保留 `aria-label` / `title`；宽度偏好保存在浏览器，≤860px 仍为顶部横向导航并隐藏切换按钮。新增 `.cs-sidebarHead` / `.cs-sidebarToggle` / `.cs-sidebarToggleLabel` 与 `.cs-sidebar--collapsed` 局部样式及 `sidebarCollapse` / `sidebarExpand` 图标；复用暖炭侧栏与 ink token，无新颜色 token；真实窗口截图待补。
 >
 > **v0.29.2：悬停提示不遮挡关键信息。** `Tooltip` / `InfoTip` 支持 `heading` / `align` / `delayDuration`；远端配置页「运行中任务」不再把整个状态胶囊做成悬浮触发器，改为紧邻的 20px `InfoTip` 按钮，说明在右侧与触发项顶部对齐并分为标题与正文，不遮挡主机标题与徽标。新增 `.cs-tooltipTitle` / `.cs-tooltipText` 与 `.cs-remoteWorkStatus` 局部样式，无新颜色 token；真实窗口截图待补。
@@ -257,6 +259,30 @@ components:
 - **提示不抢内容。** 状态胶囊只承载状态，不把整块胶囊做成悬浮触发器；需要解释时使用紧邻的 `InfoTip` 按钮，说明内容分为 `heading` 标题 + 正文，并通过 `side` / `align` 避开标题、状态与操作区（例如配置页使用 `side='right'` + `align='start'`）。悬浮提示默认延迟 250ms，短到不抢焦点，长到不因扫过而闪现。
 - **开源基元留在仓库内。** 交互基于 `radix-ui`（Dialog / AlertDialog / Switch / Tabs / Tooltip），视觉由 `ui-kit.tsx` 与 `styles.ts` 的 token 统一承载；新增或修改控件先扩展 kit、图标注册表与许可记录，再在页面复用。
 
+### 提示与反馈体系（v0.29.4）
+
+提示先按**重要性**选载体，再按**类型**定颜色、图标和读屏语气；不要在页面里直接拼提示条、自造 toast 或另写一套颜色。
+
+| 重要性 / 载体 | 何时用 | 形态与位置 | 组件 / 类 |
+| --- | --- | --- | --- |
+| L0 低语状态 | 后台刷新、自动同步、非阻塞进度；用户无需立刻处理 | 无边框 / 无底色、11.5px muted、单行、可省略；附在所属标题或区块；不占 composer / 主操作 / 屏幕中央；不自动朗读 | `Notice prominence="quiet"` / `.cs-inlineNotice--quiet`；`aria-live="off"` |
+| L1 上下文提示 | 页面 / 区块的现状、约束、结果说明，需要可回看 | 浅纸底 + 3px 色条 + 15px 图标 + 12.5px 正文；就近放在所属卡片或区域；一条只讲一件事 | `Notice`（默认 `prominence="inline"`） |
+| L2 需行动提示 | 需要用户处理，或提供明确的下一步操作 | 在 L1 上增强边框 / 内阴影与字重；`action` 只放一个 `size="sm"` 次按钮；不强制阻断 | `Notice prominence="strong"` + `action`；warning / error 为 alert |
+| 字段 / 局部动作错误 | 输入校验、局部提交失败 | 就地红字，紧贴字段或操作 | `InlineError`（alert） |
+| 全局一次性反馈 | 动作完成 / 失败 / 后台准备完成，离开页面后无需保留 | 底部居中深色 toast，由壳层计时自动关闭；不承载长教程或需要持续点击的内容 | `Toast` |
+| 解释 / 定义 | 用户主动了解「这是什么」时 | 极短悬停 / 聚焦 / 点击浮层，避开标题与操作区 | `Tooltip` / `InfoTip` |
+| 阻断决策 | 删除、覆盖、不可逆或影响远端的确认 | 独立 Modal / ConfirmDialog，保留焦点管理 | `Modal` / `ConfirmDialog` |
+
+**类型（tone）**：`neutral`（中性过程 / 辅助状态，`info` 图标、muted）· `info`（上下文说明 / 连接 / 非错误状态，`info` 图标、blue 左条）· `success`（已保存 / 已连接 / 已完成，`check` 图标、success 左条 + 浅绿底）· `warning`（有风险 / 延期 / 需要留意，`alert` 图标、warn 左条 + 浅褐底）· `error`（失败 / 不可用，`alert` 图标、error 左条 + 浅红底）。兼容旧值：`warn` → `warning`、`danger` → `error`；默认 warning，必须显式选类型。
+
+**硬规则：**
+
+- **先问用户必须现在知道吗。** 必须时才进入 composer / 主操作附近或使用 `strong`；非必需用 `quiet`，或放到所属标题 / 区块。
+- **同一区域不堆多条 banner。** 全局动作结果用 `Toast`，不在页面重复同一条消息（除非还要继续说明）；阻断只留给真正的决策。
+- **载体不混用。** 输入校验用 `InlineError`；普通说明不用 Modal；错误与关键状态不用 Tooltip / InfoTip；`Badge` / `Chip` 只表达静态状态，不做动态反馈。
+- **低语不抢注意力。** `quiet` 不抢焦点、不自动朗读（`aria-live="off"`），仍保留可见文本，必要时用 `title` 补充完整说明；颜色 / 图标必须与文字一起表达语义。
+- **后台活动不进 composer。** 后台刷新 / 自动同步等低语状态放在所属标题行（如 `CreateWorkspace` 的 `titleStatus` 槽位、远端创作页标题旁），不放进 composer 上方；连接、需操作、错误才进入 `composerNotices`。
+- **新提示必须复用 `Notice` / `Toast` / `InlineError`。** 需要新增类型或等级时先扩展 UI kit、`styles.ts`、`test/client-ui-kit.test.tsx`、`test/ui-kit-contract.test.ts` 与本文，再在页面使用；页面不得复制 `.cs-inlineNotice`、自造 toast 类或另定颜色。
 ### 远端工作区加载（v0.29.1）
 
 - 远端创作页优先用上次确认的快照（Host `runtime` 或按 hostId + deploymentId 缓存的浏览器快照）渲染真实工作区，后台 `snapshot` 刷新期间只在 composer 上方显示内联 `Notice`，不把页面替换成整屏 spinner。缓存键只包含已确认快照，不保存未发送草稿或密钥。

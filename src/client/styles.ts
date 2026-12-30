@@ -1452,7 +1452,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 /* v0.3 — brief → confirm → execution, Agent-authored Skill */
 .cs-inlineNotice { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--cs-border); border-left: 2px solid var(--cs-muted); border-radius: 2px; background: color-mix(in srgb, var(--cs-surface) 64%, transparent); color: var(--cs-text); font-size: 12.5px; line-height: 1.55; }
 .cs-inlineNotice > span { flex: 1; min-width: 0; }
-.cs-inlineNotice--warn { border-left-color: var(--cs-warn); color: var(--cs-warn); }
+.cs-inlineNotice--warning { border-left-color: var(--cs-warn); color: var(--cs-warn); }
 .cs-inlineNotice--info { border-left-color: var(--cs-blue); }
 .cs-confirmText { color: var(--cs-ink-bone); font-size: 13px; line-height: 1.7; }
 .cs-skillSummary { margin-top: 5px; color: var(--cs-muted); font-size: 12.5px; line-height: 1.55; }
@@ -1886,8 +1886,24 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-draftSave { min-height: 40px; border-color: transparent; background: transparent; color: var(--cs-muted); box-shadow: none; font-weight: 500; }
 .cs-shell .cs-draftSave:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--cs-bg) 58%, transparent); color: var(--cs-text); }
 .cs-shell .cs-composerSend { min-height: 40px; padding: 0 18px; font-size: 13px; font-weight: 600; }
-.cs-shell .cs-inlineNotice { display: flex; align-items: center; gap: 10px; margin: 14px 0; padding: 10px 14px; border: 1px solid var(--cs-border); border-left: 3px solid var(--cs-muted); border-radius: 10px; background: color-mix(in srgb, var(--cs-surface) 70%, transparent); color: var(--cs-text); font-size: 12.5px; line-height: 1.55; }
-.cs-shell .cs-inlineNotice--warn { border-color: color-mix(in srgb, var(--cs-warn) 22%, var(--cs-border)); border-left-color: var(--cs-warn); background: color-mix(in srgb, var(--cs-warn) 5%, var(--cs-surface)); color: var(--cs-warn); }
+.cs-shell .cs-inlineNotice { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0; padding: 10px 14px; border: 1px solid var(--cs-border); border-left: 3px solid var(--cs-muted); border-radius: 10px; background: color-mix(in srgb, var(--cs-surface) 70%, transparent); color: var(--cs-text); font-size: 12.5px; line-height: 1.55; }
+.cs-shell .cs-inlineNotice > svg { flex: 0 0 15px; }
+.cs-shell .cs-inlineNotice > span { flex: 1 1 220px; min-width: 0; }
+.cs-shell .cs-inlineNotice > .cs-btn { flex: 0 0 auto; }
+.cs-shell .cs-inlineNotice--neutral { border-left-color: var(--cs-muted); }
+.cs-shell .cs-inlineNotice--info { border-left-color: var(--cs-blue); }
+.cs-shell .cs-inlineNotice--info > svg { color: var(--cs-blue); }
+.cs-shell .cs-inlineNotice--success { border-color: color-mix(in srgb, var(--cs-success) 20%, var(--cs-border)); border-left-color: var(--cs-success); background: color-mix(in srgb, var(--cs-success) 4%, var(--cs-surface)); }
+.cs-shell .cs-inlineNotice--success > svg { color: var(--cs-success); }
+.cs-shell .cs-inlineNotice--warning { border-color: color-mix(in srgb, var(--cs-warn) 22%, var(--cs-border)); border-left-color: var(--cs-warn); background: color-mix(in srgb, var(--cs-warn) 5%, var(--cs-surface)); color: var(--cs-warn); }
+.cs-shell .cs-inlineNotice--error { border-color: color-mix(in srgb, var(--cs-error) 26%, var(--cs-border)); border-left-color: var(--cs-error); background: color-mix(in srgb, var(--cs-error) 5%, var(--cs-surface)); color: var(--cs-error); }
+.cs-shell .cs-inlineNotice--strong { padding: 12px 14px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent); font-weight: 550; }
+.cs-shell .cs-inlineNotice--quiet { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--cs-muted); font-size: 11.5px; font-weight: 450; line-height: 1.5; }
+.cs-shell .cs-inlineNotice--quiet > svg { flex: 0 0 13px; width: 13px; height: 13px; }
+.cs-shell .cs-inlineNotice--quiet > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-shell .cs-inlineNotice--quiet.cs-inlineNotice--success { color: var(--cs-success); }
+.cs-shell .cs-inlineNotice--quiet.cs-inlineNotice--warning { color: var(--cs-warn); }
+.cs-shell .cs-inlineNotice--quiet.cs-inlineNotice--error { color: var(--cs-error); }
 .cs-shell .cs-waitingStrip { display: flex; align-items: center; gap: 11px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--cs-border); border-left: 3px solid var(--cs-brand); border-radius: 12px; background: color-mix(in srgb, var(--cs-surface) 72%, var(--cs-bg)); box-shadow: var(--cs-shadow-soft); }
 .cs-shell .cs-waitingIcon { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; background: var(--cs-brand-soft); color: var(--cs-brand); }
 .cs-shell .cs-waitingTitle { color: var(--cs-text); font-size: 12.5px; font-weight: 550; }
@@ -2097,6 +2113,14 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 
 /* Toast and small utility polish */
 .cs-shell .cs-toast { border: 1px solid var(--cs-ink-border); border-radius: 12px; background: var(--cs-ink); color: var(--cs-ink-bone); box-shadow: var(--cs-shadow); font-size: 13px; }
+.cs-shell .cs-toast--success { border-color: color-mix(in srgb, var(--cs-success) 52%, var(--cs-ink-border)); }
+.cs-shell .cs-toast--error { border-color: color-mix(in srgb, var(--cs-error) 62%, var(--cs-ink-border)); }
+.cs-shell .cs-toast--warning { border-color: color-mix(in srgb, var(--cs-warn) 62%, var(--cs-ink-border)); }
+.cs-shell .cs-toast--neutral { border-color: var(--cs-ink-border); }
+.cs-shell .cs-toast--success .cs-toastIcon { color: #b9dcc6; }
+.cs-shell .cs-toast--error .cs-toastIcon { color: #f2c6bd; }
+.cs-shell .cs-toast--warning .cs-toastIcon { color: #f0d6b4; }
+.cs-shell .cs-toastBody { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cs-shell .cs-loadingTitle { color: var(--cs-text); font-size: 15px; font-weight: 550; }
 .cs-shell .cs-loadingText { color: var(--cs-muted); font-size: 12.5px; }
 

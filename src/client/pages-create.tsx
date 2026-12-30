@@ -927,7 +927,7 @@ export function createCreatePages(React: any, core: any) {
     );
   }
 
-  function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, runtimeContext = null, modelPicker = null, extraContext = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked, uploadAttachment = null }: any) {
+  function CreateWorkspace({ snapshot, runAction, chat = EMPTY_CHAT, busy = false, refreshSnapshot, onOpenSession, artifactHref, artifactAvailable, loadArtifactText, draftController, composerDisabled = false, specLocked = false, pendingQuestion = null, locationPicker = null, runtimeContext = null, modelPicker = null, extraContext = null, titleStatus = null, composerNotices = null, extraComposerActions = null, taskExtras = null, onStop = null, stopVisible = false, stopDisabled = false, stageForCreation, archiveBlocked, uploadAttachment = null }: any) {
     const roles = snapshot.roles as RoleProfile[];
     const skills = (snapshot.skills ?? []) as any[];
     const creations = snapshot.creations as CreationRecord[];
@@ -1266,6 +1266,7 @@ export function createCreatePages(React: any, core: any) {
               <h1 className="cs-createTitle" title={activeConversation ? `当前对话：${pageTitle}` : undefined}>
                 {pageTitle}
               </h1>
+              {titleStatus ?? null}
             </div>
             <div className="cs-createContext" aria-label="当前 Bot 上下文">
               {locationPicker ?? null}

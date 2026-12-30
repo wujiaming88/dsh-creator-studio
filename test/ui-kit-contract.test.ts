@@ -9,7 +9,7 @@ const kitExports = [
   'VisibilityScope',
   'Icon', 'Spinner', 'Button', 'ButtonLink', 'IconButton', 'Card', 'Badge', 'Chip',
   'RoleAvatar', 'Switch', 'PageHeading', 'Field', 'FieldGroup', 'FormGrid', 'TextInput',
-  'TextArea', 'Select', 'MultiSelect', 'FileInput', 'SegmentedControl', 'Tooltip', 'InfoTip', 'Stat', 'Tabs', 'TabPanel', 'Notice', 'InlineError',
+  'TextArea', 'Select', 'MultiSelect', 'FileInput', 'SegmentedControl', 'Tooltip', 'InfoTip', 'Stat', 'Tabs', 'TabPanel', 'Notice', 'Toast', 'InlineError',
   'InlineLoading', 'EmptyState', 'SectionHeader', 'Modal', 'ConfirmDialog', 'Drawer', 'Markdown',
 ];
 
@@ -61,7 +61,7 @@ describe('UI kit contracts · v0.13.2', () => {
     expect(components).toContain('组件目录');
     expect(components).toContain('上下文修饰类');
     expect(components).toContain('扩展组件检查清单');
-    for (const name of ['Button', 'ButtonLink', 'IconButton', 'Card', 'Field', 'TextInput', 'TextArea', 'Select', 'MultiSelect', 'FileInput', 'SegmentedControl', 'Tooltip', 'InfoTip', 'Stat', 'Tabs', 'TabPanel', 'Notice', 'EmptyState', 'ConfirmDialog', 'Modal', 'Drawer', 'Markdown']) {
+    for (const name of ['Button', 'ButtonLink', 'IconButton', 'Card', 'Field', 'TextInput', 'TextArea', 'Select', 'MultiSelect', 'FileInput', 'SegmentedControl', 'Tooltip', 'InfoTip', 'Stat', 'Tabs', 'TabPanel', 'Notice', 'Toast', 'EmptyState', 'ConfirmDialog', 'Modal', 'Drawer', 'Markdown']) {
       expect(components).toContain(name);
       expect(kit).toContain(`function ${name}(`);
     }

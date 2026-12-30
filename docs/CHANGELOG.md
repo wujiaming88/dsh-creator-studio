@@ -8,6 +8,9 @@
 - **修复**：`ui-kit.tsx` 的 `Tooltip` / `InfoTip` 支持 `heading`、`align`、`delayDuration`（默认 250ms），内容拆成提示标题与正文；`remote/config-page.tsx` 移除胶囊外层的 Tooltip，改为紧邻的 20px InfoTip 按钮（`label='运行中任务说明'`），提示 `side='right'`、`align='start'`、`heading='运行中任务'`，只有有意悬停、聚焦或点击图标才展开，位于状态行右侧并向下展开，不遮挡主机标题 / 徽标。
 - **规范**：AGENTS.md / DESIGN.md / docs/COMPONENTS.md 写明状态胶囊不是提示触发器，说明入口用紧邻 InfoTip，并通过 `side` / `align` 避开标题与操作区。
 - **版本**：插件 `0.29.2`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与远端协议不变。
+
+v0.29.2 已通过 PR [#160](https://github.com/wujiaming88/dsh-creator-studio/pull/160) 合入 main（merge `d91a9832709df376b68b203c888a4d3d49c4ec6b`），annotated tag `v0.29.2`；官方 tarball SHA-256 `e16e360c93f07df46e9d764116ddc73f35b4a0b6893d0192c5104914a62dc1f0`，解包 plugin version `0.29.2`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.2`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `a3395bfe…` / `271007a7…` / `ac0bdbdc…` / `1ee89e5d…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `a3395bfe…`、archiveHash `ac0bdbdc…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（DSH 窗口有用户活跃会话与运行中任务，未重载）。
+
 ## v0.29.1：远端创作页先展示、后台刷新
 
 - **问题**：Host 的 `runtime` 快照只保存在 Host 进程内存。DSH 重载或 Host 重启后，`RemoteSessionStore` 可能在 Host 快照到达之前创建；原逻辑只在首次创建 store 时预填，导致 Host 已就绪但 store 为空，打开创作页仍整屏显示「正在读取远端工作区」旋转器。首次冷启动也没有任何工作区线索。

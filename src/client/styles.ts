@@ -1715,6 +1715,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   border-right: 1px solid rgba(0, 0, 0, .22);
   background: linear-gradient(180deg, #1f251f 0%, #191e19 100%);
   color: var(--cs-ink-bone);
+  transition: flex-basis .18s ease, width .18s ease, padding .18s ease;
 }
 .cs-shell .cs-brand { gap: 11px; padding: 0 4px; }
 .cs-shell .cs-brandMark { width: 34px; height: 34px; flex-basis: 34px; background: var(--cs-ink-bone); color: var(--cs-ink); box-shadow: 0 2px 12px rgba(0, 0, 0, .16); }
@@ -1727,6 +1728,25 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
 .cs-shell .cs-navIcon { display: inline-flex; align-items: center; justify-content: center; opacity: .9; }
 .cs-shell .cs-navItem--active .cs-navIcon { color: #d9e5d6; }
 .cs-shell .cs-navBadge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px; border: 1px solid rgba(236, 236, 226, .14); border-radius: 999px; background: rgba(236, 236, 226, .1); color: var(--cs-ink-bone); font-size: 10.5px; font-weight: 550; font-variant-numeric: tabular-nums; }
+.cs-shell .cs-sidebarHead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cs-shell .cs-sidebarHead .cs-brand { flex: 1 1 auto; min-width: 0; }
+.cs-shell .cs-sidebarToggle { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 0 0 auto; min-height: 32px; padding: 0 7px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--cs-ink-muted); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.cs-shell .cs-sidebarToggle:hover { border-color: rgba(236, 236, 226, .1); background: rgba(236, 236, 226, .055); color: var(--cs-ink-bone); }
+@media (min-width: 861px) {
+  .cs-shell .cs-sidebar--collapsed { flex: 0 0 68px; width: 68px; padding: 24px 10px 18px; overflow-x: hidden; }
+  .cs-shell .cs-sidebar--collapsed .cs-sidebarHead { flex-direction: column; gap: 8px; }
+  .cs-shell .cs-sidebar--collapsed .cs-brand { flex: 0 0 auto; justify-content: center; padding: 0; }
+  .cs-shell .cs-sidebar--collapsed .cs-brandText { display: none; }
+  .cs-shell .cs-sidebar--collapsed .cs-nav { margin-top: 24px; }
+  .cs-shell .cs-sidebar--collapsed .cs-navItem { position: relative; justify-content: center; gap: 0; padding: 9px 0; }
+  .cs-shell .cs-sidebar--collapsed .cs-navLabel { display: none; }
+  .cs-shell .cs-sidebar--collapsed .cs-navBadge { position: absolute; top: 3px; right: 1px; min-width: 16px; height: 16px; margin-left: 0; padding: 0 4px; font-size: 9px; }
+  .cs-shell .cs-sidebar--collapsed .cs-sidebarToggle { width: 36px; padding: 0; }
+  .cs-shell .cs-sidebar--collapsed .cs-sidebarToggleLabel { display: none; }
+}
+@media (max-width: 860px) {
+  .cs-shell .cs-sidebarToggle { display: none; }
+}
 
 .cs-shell .cs-topbar { min-height: 46px; padding: 14px 40px 0; }
 .cs-shell .cs-refreshBtn { width: 34px; height: 34px; border: 1px solid var(--cs-border); border-radius: 10px; background: color-mix(in srgb, var(--cs-surface) 52%, transparent); color: var(--cs-muted); }

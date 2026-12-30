@@ -2,6 +2,13 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.29.3：主导航可收起为图标轨道
+
+- **交互**：桌面端侧栏品牌行右侧新增「收起」按钮；点击后 220px 侧栏收起为 68px 图标轨道，只保留品牌标、创作 / Bot / Skill / 远端图标与右上角计数徽标；再点展开图标恢复展开态。偏好保存在浏览器 `creator-studio.sidebar.collapsed`（`'1'` / `'0'`），存储不可用时不影响当前会话切换。
+- **可访问性**：导航按钮始终带 `aria-label`（含数量），收起态补 `title`；切换按钮有「收起侧栏」/「展开侧栏」`aria-label` / `title` 与 `aria-expanded`；宽度过渡遵守 `prefers-reduced-motion`。
+- **响应式**：≤860px 保持顶部横向导航并隐藏切换按钮；收起态仅在 ≥861px 生效。
+- **图标**：本地图标注册表新增 `sidebarCollapse`（`PanelLeftClose`）/ `sidebarExpand`（`PanelLeftOpen`），仍只从 Lucide 经 `src/client/icons.ts` 暴露。
+- **版本**：插件 `0.29.3`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与远端协议不变。
 ## v0.29.2：悬停提示不遮挡主机信息
 
 - **问题**：「运行中任务」状态胶囊整体被包进 Tooltip，鼠标扫过即弹出；提示从胶囊正上方展开，直接盖住主机名、接入方式和阶段徽标，且悬停触发器没有键盘入口，说明文字只是一整块无标题长句。

@@ -121,8 +121,10 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.29.2（暖纸与墨绿 · 悬停提示不遮挡关键信息）
+# 雕龙阁 Design System · v0.29.3（暖纸与墨绿 · 主导航可收起为图标轨道）
 
+> **v0.29.3：主导航可收起为图标轨道。** 桌面侧栏在 220px 展开与 68px 图标轨道之间切换，品牌行右侧提供「收起」切换按钮；收起后只显示品牌标、导航图标与计数徽标，导航项保留 `aria-label` / `title`；宽度偏好保存在浏览器，≤860px 仍为顶部横向导航并隐藏切换按钮。新增 `.cs-sidebarHead` / `.cs-sidebarToggle` / `.cs-sidebarToggleLabel` 与 `.cs-sidebar--collapsed` 局部样式及 `sidebarCollapse` / `sidebarExpand` 图标；复用暖炭侧栏与 ink token，无新颜色 token；真实窗口截图待补。
+>
 > **v0.29.2：悬停提示不遮挡关键信息。** `Tooltip` / `InfoTip` 支持 `heading` / `align` / `delayDuration`；远端配置页「运行中任务」不再把整个状态胶囊做成悬浮触发器，改为紧邻的 20px `InfoTip` 按钮，说明在右侧与触发项顶部对齐并分为标题与正文，不遮挡主机标题与徽标。新增 `.cs-tooltipTitle` / `.cs-tooltipText` 与 `.cs-remoteWorkStatus` 局部样式，无新颜色 token；真实窗口截图待补。
 >
 > **v0.29.1：远端创作页先展示、后台刷新。** 打开远端工作区时先显示上次确认的浏览器 / Host 快照并在后台刷新；没有任何缓存时显示带主机信息的工作区骨架（上下文胶囊、消息、composer 占位），不再整屏旋转器。复用既有暖纸墨绿 token 与卡片 / 胶囊体系，新增 `.cs-remoteSkeleton*` 局部骨架类，无新颜色 token；真实窗口截图待补。

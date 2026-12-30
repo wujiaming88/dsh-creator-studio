@@ -19,7 +19,10 @@ if (typeof window !== 'undefined' && typeof (window as any).ResizeObserver === '
 
 // Browser snapshot caches are an enhancement; clear them between tests so one
 // fixture cannot seed the next test's workspace.
-afterEach(() => { clearCachedRemoteSnapshots(); });
+afterEach(() => {
+  clearCachedRemoteSnapshots();
+  try { window.localStorage.removeItem('creator-studio.sidebar.collapsed'); } catch { /* storage may be unavailable */ }
+});
 
 export const UI_NOW = '2026-03-03T08:00:00.000Z';
 

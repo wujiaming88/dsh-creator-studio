@@ -1,5 +1,15 @@
-# 测试与验证（v0.29.2 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.29.3 · 远端 ACP 2.0 执行运行时）
 
+## v0.29.3 主导航可收起为图标轨道（2026-12-30）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1314 tests** 全部通过；statements **95.83%** / branches **90.07%** / functions **96.43%** / lines **98.5%**；本次变更可执行行覆盖率 **100%（58 / 58）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **侧栏交互与持久化**：`client-app.test.tsx` 新增测试验证桌面端点击「收起侧栏」后侧栏进入 `.cs-sidebar--collapsed`、按钮切换为「展开侧栏」、`aria-expanded` 更新、`localStorage['creator-studio.sidebar.collapsed']` 写入 `'1'` / `'0'`、收起态下导航按钮仍以 `aria-label` / `title` 可访问并可切换页面、重新挂载后恢复收起态；另测浏览器存储访问抛错时仍可收起 / 展开。
+- **图标与契约**：`icons.ts` 新增 `sidebarCollapse`（`PanelLeftClose`）/ `sidebarExpand`（`PanelLeftOpen`）；`client-core.test.tsx` 逐一渲染全部注册图标通过，`ui-kit-contract.test.ts` / `design-contract.test.ts` 通过。
+- **样式**：新增 `.cs-sidebarHead` / `.cs-sidebarToggle` / `.cs-sidebarToggleLabel` 与 `@media (min-width:861px)` 下的 `.cs-sidebar--collapsed`（220px → 68px、隐藏品牌与导航文字、图标居中、计数徽标叠加右上角）；≤860px 保持顶部横向导航并隐藏切换按钮；宽度过渡由既有 `prefers-reduced-motion` 规则降级。
+- **真实窗口**：自动化与 DOM 行为通过；当前 DSH 窗口有用户活跃会话与运行中任务，未重载窗口、未执行真窗截图，状态为「有条件通过 · 真实窗口截图待补」，视觉证据沿用 `v0273`。待 DSH 空闲后补拍：展开态（品牌行收起按钮）、收起态（68px 图标轨道、当前项与计数徽标）、刷新后恢复偏好；并补 v0.29.2 的「运行中任务」提示与 v0.29.1 的远端工作区缓存 / 骨架。
+- **版本**：插件 `0.29.3`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+
+以下 v0.29.2 及更早记录保留当时事实与哈希，不作为 v0.29.3 的自动化结果。
 ## v0.29.2 悬停提示不遮挡主机信息（2026-12-30）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1312 tests** 全部通过；statements **95.83%** / branches **90.07%** / functions **96.42%** / lines **98.48%**；本次变更可执行行覆盖率 **100%（24 / 24）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

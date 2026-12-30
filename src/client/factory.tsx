@@ -15,12 +15,23 @@ import { defaultRemoteApi, type RemoteApi } from './remote/api';
 import { createWorkLocationPicker } from './work-location';
 
 const WORK_LOCATION_KEY = 'creator-studio.work-location';
+const SIDEBAR_COLLAPSED_KEY = 'creator-studio.sidebar.collapsed';
 function storedWorkLocation(): 'local' | 'remote' {
   try {
     return typeof window !== 'undefined' && window.localStorage?.getItem(WORK_LOCATION_KEY) === 'remote' ? 'remote' : 'local';
   } catch {
     return 'local';
   }
+}
+function storedSidebarCollapsed(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage?.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function persistSidebarCollapsed(collapsed: boolean) {
+  try { window.localStorage?.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch { /* Preference is best-effort. */ }
 }
 
 const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: string }> = [
@@ -156,7 +167,14 @@ export function createClientPlugin(React: any) {
     const requestedView = props.__initialView || (props.__view === 'main' ? 'create' : props.__view) || (props.__initialFeature === 'remote' ? 'remote' : 'create');
     const initialView = NAV_ITEMS.some(item => item.key === requestedView) ? requestedView as ViewKey : 'create';
     const [view, setView] = useState(initialView);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(storedSidebarCollapsed);
     const scrollRef = useRef(null);
+
+    function toggleSidebar() {
+      const next = !sidebarCollapsed;
+      setSidebarCollapsed(next);
+      persistSidebarCollapsed(next);
+    }
 
     function notify(message: string, kind = 'success') {
       toastSeq.current += 1;
@@ -528,13 +546,26 @@ export function createClientPlugin(React: any) {
       <div className={`cs-shell cs-shell--${view}`}>
         <style>{STUDIO_CSS + REMOTE_STUDIO_CSS}</style>
         <>
-            <aside className="cs-sidebar" aria-label={`${PRODUCT_NAME} 导航`}>
-              <button type="button" className="cs-brand" onClick={() => navigate('create')} aria-label="返回创作入口">
-                <span className="cs-brandMark"><Icon name="sparkle" size={20} /></span>
-                <span className="cs-brandText">
-                  <span className="cs-brandTitle">{PRODUCT_NAME}</span>
-                </span>
-              </button>
+            <aside className={`cs-sidebar${sidebarCollapsed ? ' cs-sidebar--collapsed' : ''}`} aria-label={`${PRODUCT_NAME} 导航`}>
+              <div className="cs-sidebarHead">
+                <button type="button" className="cs-brand" onClick={() => navigate('create')} aria-label="返回创作入口">
+                  <span className="cs-brandMark"><Icon name="sparkle" size={20} /></span>
+                  <span className="cs-brandText">
+                    <span className="cs-brandTitle">{PRODUCT_NAME}</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="cs-sidebarToggle"
+                  onClick={toggleSidebar}
+                  aria-label={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+                  title={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+                  aria-expanded={!sidebarCollapsed}
+                >
+                  <Icon name={sidebarCollapsed ? 'sidebarExpand' : 'sidebarCollapse'} size={17} />
+                  {sidebarCollapsed ? null : <span className="cs-sidebarToggleLabel">收起</span>}
+                </button>
+              </div>
               <nav className="cs-nav" aria-label="工作区">
                 {NAV_ITEMS.map(item => {
                   const active = view === item.key;
@@ -547,7 +578,8 @@ export function createClientPlugin(React: any) {
                       className={`cs-navItem${active ? ' cs-navItem--active' : ''}`}
                       onClick={() => navigate(item.key)}
                       aria-current={active ? 'page' : undefined}
-                      aria-label={badge && badgeCount ? `${item.label} ${badgeCount}` : undefined}
+                      aria-label={badge && badgeCount ? `${item.label} ${badgeCount}` : item.label}
+                      title={sidebarCollapsed ? (badge && badgeCount ? `${item.label} ${badgeCount}` : item.label) : undefined}
                     >
                       <span className="cs-navIcon"><Icon name={item.icon} size={18} /></span>
                       <span className="cs-navLabel">{item.label}</span>

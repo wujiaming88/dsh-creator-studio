@@ -110,6 +110,48 @@ describe('App shell and navigation', () => {
     expect(navButton('创作').getAttribute('aria-current')).toBe('page');
   });
 
+
+  it('collapses the primary navigation to an icon rail and remembers the preference', async () => {
+    const snapshot = uiSnapshot();
+    const api = makeApi(snapshot);
+    const remote = makeRemoteApi();
+    const first = render(<ui.App __api={api} __remoteApi={remote} __view="create" />);
+    await screen.findByLabelText('给 Bot 发消息');
+    const collapse = screen.getByRole('button', { name: '收起侧栏' });
+    expect(collapse.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(collapse);
+    const sidebar = document.querySelector('.cs-sidebar');
+    expect(sidebar?.classList.contains('cs-sidebar--collapsed')).toBe(true);
+    const expand = screen.getByRole('button', { name: '展开侧栏' });
+    expect(expand.getAttribute('aria-expanded')).toBe('false');
+    expect(window.localStorage.getItem('creator-studio.sidebar.collapsed')).toBe('1');
+    expect(navButton('远端').getAttribute('aria-label')).toBe('远端');
+    expect(navButton('远端').getAttribute('title')).toBe('远端');
+    fireEvent.click(navButton('远端'));
+    expect(screen.getByRole('heading', { name: '远端配置' })).toBeTruthy();
+    expect(sidebar?.classList.contains('cs-sidebar--collapsed')).toBe(true);
+    first.unmount();
+    render(<ui.App __api={api} __remoteApi={remote} __view="create" />);
+    await screen.findByLabelText('给 Bot 发消息');
+    expect(document.querySelector('.cs-sidebar')?.classList.contains('cs-sidebar--collapsed')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '展开侧栏' }));
+    expect(document.querySelector('.cs-sidebar')?.classList.contains('cs-sidebar--collapsed')).toBe(false);
+    expect(window.localStorage.getItem('creator-studio.sidebar.collapsed')).toBe('0');
+  });
+
+  it('keeps the sidebar usable when preference storage is unavailable', async () => {
+    const spy = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new Error('storage blocked'); });
+    try {
+      render(<ui.App __api={makeApi(uiSnapshot())} __remoteApi={makeRemoteApi()} __view="create" />);
+      await screen.findByLabelText('给 Bot 发消息');
+      fireEvent.click(screen.getByRole('button', { name: '收起侧栏' }));
+      expect(document.querySelector('.cs-sidebar')?.classList.contains('cs-sidebar--collapsed')).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: '展开侧栏' }));
+      expect(document.querySelector('.cs-sidebar')?.classList.contains('cs-sidebar--collapsed')).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
   it('shows pending nav badges and can start on an injected view', async () => {
     const snapshot = uiSnapshot();
     addCreation(snapshot, { brief: uiBrief() });

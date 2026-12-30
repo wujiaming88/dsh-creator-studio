@@ -121,8 +121,10 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.29.4（暖纸与墨绿 · 统一提示体系）
+# 雕龙阁 Design System · v0.29.5（暖纸与墨绿 · 提示浮层留在壳内主题作用域）
 
+> **v0.29.5：提示浮层继承主题 token，不再透明叠加。** `Tooltip` / `InfoTip` 之前用 Radix Portal 直接挂到 `document.body`，脱离了 `.cs-shell` 的 CSS 变量作用域，`background: var(--cs-ink)` 与 `color: var(--cs-ink-bone)` 失效，在浅色内容上呈现透明底并与下层文字 / 按钮叠加。现在两者都渲染一个壳内 `.cs-tooltipHost` 固定图层并把 Portal 挂进去，继承 `--cs-*` token，得到不透明的深墨底与浅纸色文字、阴影和箭头；无新颜色 token；真实窗口截图待补。
+>
 > **v0.29.4：提示体系与后台刷新降噪。** 建立按重要性（quiet / inline / strong）与类型（neutral / info / success / warning / error）划分的提示规范；`Notice` 统一支持 `tone` + `prominence` 与读屏语气，新增可复用 `Toast`；后台刷新从 composer 上方横幅降为标题旁 quiet 状态「正在后台刷新…」，不打断输入。新增 `.cs-inlineNotice--quiet` / `--strong`、tone 变体和 `.cs-toastBody` / toast tone 样式；无新颜色 token；真实窗口截图待补。
 >
 > **v0.29.3：主导航可收起为图标轨道。** 桌面侧栏在 220px 展开与 68px 图标轨道之间切换，品牌行右侧提供「收起」切换按钮；收起后只显示品牌标、导航图标与计数徽标，导航项保留 `aria-label` / `title`；宽度偏好保存在浏览器，≤860px 仍为顶部横向导航并隐藏切换按钮。新增 `.cs-sidebarHead` / `.cs-sidebarToggle` / `.cs-sidebarToggleLabel` 与 `.cs-sidebar--collapsed` 局部样式及 `sidebarCollapse` / `sidebarExpand` 图标；复用暖炭侧栏与 ink token，无新颜色 token；真实窗口截图待补。
@@ -283,6 +285,7 @@ components:
 - **低语不抢注意力。** `quiet` 不抢焦点、不自动朗读（`aria-live="off"`），仍保留可见文本，必要时用 `title` 补充完整说明；颜色 / 图标必须与文字一起表达语义。
 - **后台活动不进 composer。** 后台刷新 / 自动同步等低语状态放在所属标题行（如 `CreateWorkspace` 的 `titleStatus` 槽位、远端创作页标题旁），不放进 composer 上方；连接、需操作、错误才进入 `composerNotices`。
 - **新提示必须复用 `Notice` / `Toast` / `InlineError`。** 需要新增类型或等级时先扩展 UI kit、`styles.ts`、`test/client-ui-kit.test.tsx`、`test/ui-kit-contract.test.ts` 与本文，再在页面使用；页面不得复制 `.cs-inlineNotice`、自造 toast 类或另定颜色。
+- **提示浮层留在主题作用域内。** `Tooltip` / `InfoTip` 通过壳内 `.cs-tooltipHost`（`position: fixed; inset: 0; z-index: 130; pointer-events: none`）的 Portal 渲染，作为 `.cs-shell` 后代继承 `--cs-*` token；背景使用 `var(--cs-ink)`、文字使用 `var(--cs-ink-bone)`。不得把浮层直接挂到 `document.body`，否则 token 未定义会变成透明背景并与下层文字 / 按钮叠加。
 ### 远端工作区加载（v0.29.1）
 
 - 远端创作页优先用上次确认的快照（Host `runtime` 或按 hostId + deploymentId 缓存的浏览器快照）渲染真实工作区，后台 `snapshot` 刷新期间只在 composer 上方显示内联 `Notice`，不把页面替换成整屏 spinner。缓存键只包含已确认快照，不保存未发送草稿或密钥。

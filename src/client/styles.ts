@@ -402,6 +402,7 @@ export const STUDIO_CSS = `
 .cs-badge--icon::before { display: none; }
 .cs-chip--icon > svg { color: var(--cs-tone, var(--cs-brand)); opacity: .9; }
 .cs-tooltipTrigger { display: inline-flex; min-width: 0; max-width: 100%; }
+.cs-tooltipHost { position: fixed; inset: 0; z-index: 130; overflow: visible; pointer-events: none; }
 
 /* v0.28.7: icon-first info, tooltip and stat primitives. */
 .cs-tooltip { z-index: 120; max-width: min(360px, calc(100vw - 24px)); padding: 8px 10px; border: 1px solid var(--cs-border); border-radius: 9px; background: var(--cs-ink); color: var(--cs-ink-bone); box-shadow: var(--cs-shadow); font-size: 12px; line-height: 1.55; white-space: normal; overflow-wrap: anywhere; }

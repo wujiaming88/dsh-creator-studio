@@ -35915,7 +35915,7 @@ async function ACP_V2_SESSION_PROBE(input2) {
   const conn = app.connect(stream);
   let sessionId = "";
   try {
-    const init = await withTimeout(conn.agent.request("initialize", { protocolVersion: 2, info: { name: "creator-studio", version: "0.29.4" }, capabilities: {} }), 6e4, "ACP initialize");
+    const init = await withTimeout(conn.agent.request("initialize", { protocolVersion: 2, info: { name: "creator-studio", version: "0.29.5" }, capabilities: {} }), 6e4, "ACP initialize");
     if (init?.protocolVersion !== 2) throw new Error(`ACP 2.0 \u534F\u5546\u5931\u8D25\uFF08\u6536\u5230 ${String(init?.protocolVersion)}\uFF09`);
     const started = await withTimeout(conn.agent.request("session/new", { cwd: input2.cwd, mcpServers: [] }), 6e4, "ACP session/new");
     sessionId = String(started?.sessionId ?? "");
@@ -36444,7 +36444,7 @@ var AcpV2Session = class {
     const agent = conn.agent;
     const init = await withTimeout2(agent.request("initialize", {
       protocolVersion: 2,
-      info: { name: "creator-studio", version: "0.29.4" },
+      info: { name: "creator-studio", version: "0.29.5" },
       capabilities: {}
     }), 6e4, "ACP initialize");
     this.initialize = init;

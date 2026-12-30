@@ -2,6 +2,12 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.29.5：提示浮层继承壳内主题
+
+- **问题**：`Tooltip` / `InfoTip` 使用 Radix Portal 直接挂到 `document.body`，脱离了 `.cs-shell` 的 CSS 变量作用域；`--cs-ink` / `--cs-ink-bone` 等变量在浮层上未定义，导致 `.cs-tooltip` 背景透明、文字沿用下层深色，在浅色页面上与标题 / 按钮叠加不可读。
+- **修复**：两者改为在组件内渲染 `.cs-tooltipHost`（`position: fixed; inset: 0; z-index: 130; overflow: visible; pointer-events: none`）并把 Portal 挂入该宿主；宿主是 `.cs-shell` 的 DOM 后代，继承暖纸墨绿 token，浮层恢复深墨底 + 浅纸色文字、边框、阴影与同色箭头。`Tooltip` 的内容通过 `useLayoutEffect([Boolean(content)])` 绑定，内容由空变为非空时也能挂到壳内宿主；`InfoTip` 同样处理。
+- **规范**：DESIGN.md / AGENTS.md / docs/COMPONENTS.md 写明 Portal 必须留在壳内主题作用域，不得直接挂到 `document.body`；新增 `cs-tooltipHost` 样式。
+- **版本**：插件 `0.29.5`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与远端协议不变。
 ## v0.29.4：提示体系与后台刷新降噪
 
 - **问题**：远端工作区后台刷新只是低优先级活动，却以完整横幅显示在 composer 上方，视觉上抢占主操作区；项目内提示的 tone 只有 warn / info 两种，`tone="warning"` 实际会被当成 info，缺少统一的重要性分层与可复用的一次性反馈组件，容易在不同页面继续出现醒目但不重要的提示。

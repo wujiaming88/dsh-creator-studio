@@ -10833,34 +10833,50 @@
           ] });
         }
         function Tooltip2({ content, children, side = "top", align = "center", heading, delayDuration = 250 }) {
+          const hostRef = useRef22(null);
+          const [container, setContainer] = useState20(null);
+          useLayoutEffect5(() => {
+            setContainer(hostRef.current);
+          }, [Boolean(content)]);
           if (!content) return children;
-          return /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipProvider, { delayDuration, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(Tooltip, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipTrigger, { asChild: true, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "cs-tooltipTrigger", children }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipPortal, { children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(TooltipContent, { className: "cs-tooltip", side, align, sideOffset: 6, collisionPadding: 8, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipBody, { heading, children: content }),
-              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipArrow, { className: "cs-tooltipArrow" })
-            ] }) })
-          ] }) });
+          return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(import_jsx_runtime18.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipProvider, { delayDuration, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(Tooltip, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipTrigger, { asChild: true, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "cs-tooltipTrigger", children }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipPortal, { container, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(TooltipContent, { className: "cs-tooltip", side, align, sideOffset: 6, collisionPadding: 8, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipBody, { heading, children: content }),
+                /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipArrow, { className: "cs-tooltipArrow" })
+              ] }) })
+            ] }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { ref: hostRef, className: "cs-tooltipHost" })
+          ] });
         }
         function InfoTip({ label, children, side = "top", align = "center", heading, className, iconSize = 13, delayDuration = 250 }) {
           const [open2, setOpen] = useState20(false);
-          return /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipProvider, { delayDuration, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(Tooltip, { open: open2, onOpenChange: setOpen, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipTrigger, { asChild: true, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
-              "button",
-              {
-                type: "button",
-                className: cx("cs-iconButton", "cs-infoTip", className),
-                "aria-label": label,
-                title: label,
-                onClick: () => setOpen(true),
-                children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(Icon2, { name: "info", size: iconSize })
-              }
-            ) }),
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipPortal, { children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(TooltipContent, { className: "cs-tooltip", side, align, sideOffset: 6, collisionPadding: 8, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipBody, { heading, children }),
-              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipArrow, { className: "cs-tooltipArrow" })
-            ] }) })
-          ] }) });
+          const hostRef = useRef22(null);
+          const [container, setContainer] = useState20(null);
+          useLayoutEffect5(() => {
+            setContainer(hostRef.current);
+          }, []);
+          return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(import_jsx_runtime18.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipProvider, { delayDuration, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(Tooltip, { open: open2, onOpenChange: setOpen, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipTrigger, { asChild: true, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: cx("cs-iconButton", "cs-infoTip", className),
+                  "aria-label": label,
+                  title: label,
+                  onClick: () => setOpen(true),
+                  children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(Icon2, { name: "info", size: iconSize })
+                }
+              ) }),
+              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipPortal, { container, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(TooltipContent, { className: "cs-tooltip", side, align, sideOffset: 6, collisionPadding: 8, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipBody, { heading, children }),
+                /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(TooltipArrow, { className: "cs-tooltipArrow" })
+              ] }) })
+            ] }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { ref: hostRef, className: "cs-tooltipHost" })
+          ] });
         }
         function Stat({ icon, label, value, tone, title, className, ...rest }) {
           return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
@@ -15956,6 +15972,7 @@
       .cs-badge--icon::before { display: none; }
       .cs-chip--icon > svg { color: var(--cs-tone, var(--cs-brand)); opacity: .9; }
       .cs-tooltipTrigger { display: inline-flex; min-width: 0; max-width: 100%; }
+      .cs-tooltipHost { position: fixed; inset: 0; z-index: 130; overflow: visible; pointer-events: none; }
 
       /* v0.28.7: icon-first info, tooltip and stat primitives. */
       .cs-tooltip { z-index: 120; max-width: min(360px, calc(100vw - 24px)); padding: 8px 10px; border: 1px solid var(--cs-border); border-radius: 9px; background: var(--cs-ink); color: var(--cs-ink-bone); box-shadow: var(--cs-shadow); font-size: 12px; line-height: 1.55; white-space: normal; overflow-wrap: anywhere; }

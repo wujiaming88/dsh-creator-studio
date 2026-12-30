@@ -8,6 +8,7 @@
 - **契约**：既有 `ui-kit-contract.test.ts` 组件导出与 Radix Tooltip 用法断言继续通过，未放宽或删除契约。
 - **真实窗口**：自动化与 DOM 行为通过；当前 DSH 窗口有用户活跃会话与运行中任务，未重载窗口、未执行真窗截图，状态为「有条件通过 · 真实窗口截图待补」，视觉证据沿用 `v0273`。待 DSH 空闲后补拍：运行中任务说明按钮收起 / 展开态（确认不遮挡主机名、徽标与操作按钮），并补 v0.29.1 的缓存即时展示、后台刷新提示与冷启动骨架。
 - **版本**：插件 `0.29.2`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+- **官方包与安装（2026-12-30）**：v0.29.2 已通过 PR [#160](https://github.com/wujiaming88/dsh-creator-studio/pull/160) 合入 main（merge `d91a9832709df376b68b203c888a4d3d49c4ec6b`），annotated tag `v0.29.2`；官方 tarball SHA-256 `e16e360c93f07df46e9d764116ddc73f35b4a0b6893d0192c5104914a62dc1f0`，解包 plugin version `0.29.2`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.2`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `a3395bfe…` / `271007a7…` / `ac0bdbdc…` / `1ee89e5d…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `a3395bfe…`、archiveHash `ac0bdbdc…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（DSH 窗口有用户活跃会话与运行中任务，未重载）。
 
 以下 v0.29.1 及更早记录保留当时事实与哈希，不作为 v0.29.2 的自动化结果。
 ## v0.29.1 远端工作区先展示、后台刷新（2026-12-30）

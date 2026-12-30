@@ -1,5 +1,7 @@
-# 实现说明 · v0.28.5 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
+# 实现说明 · v0.28.6 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.28.6 缩短托管远端建连**：`RemoteServiceManager.serviceInfo()` 由「probe + 读取 info」合并为一次 SSH（shell 内校验 root 后直接调用远端 Node 读取 `service.json`；Node 不存在输出 `null`），`LocalRemoteController.connect()` 首次登录直接复用刚读取的 `info.token`，后续读取 token 仍重新执行 `serviceInfo()` 核验服务。实测 `devbox2` 完整连接从 5.0–5.5 秒降至 2.28–2.35 秒。插件 `0.28.6`，远端运行时保持 `0.28.3`。
+>
 > **v0.28.5 ACP 媒体工具**：`src/host/remote/mcp-server.ts` 在 stdio MCP 工具清单中加入 `creator_studio_image_generate` / `creator_studio_video_generate` / `creator_studio_audio_generate` / `creator_studio_3d_generate`（schema 来自 `createMediaTools`）；`RemoteStudioCoordinator.runMcpTool` 将 4 个媒体工具交给 `runAcpMediaTool`，用远端 DSH 的 `credentials` / `llm` 执行，产物写会话 `outputs/`。ACP 媒体调用复用 `mediaReceipt` 持久回执（同调用身份同参数返回已提交结果、参数冲突拒绝、`unknown` 不重发）、`businessRevision` 递增与终止 epoch 隔离；不经过 DSH 原生 Agent 校验。`REMOTE_RUNTIME_VERSION` / `MANAGED_RUNTIME_VERSION` 提升到 `0.28.3`；插件版本 `0.28.5`。
 >
 > **v0.28.4 运行时配置摘要**：`config-page.tsx` 在已准备 Codex / Claude Code 卡片展示 `defaultModelId` / `defaultEffort` / `defaultMode` 的可读名称与模式 ID（最大权限显示 `agent-full-access` / `bypassPermissions`）；`styles.ts` 新增 `.cs-remoteRuntimeConfig`；插件版本 `0.28.4`，远端运行时保持 `0.28.2`。

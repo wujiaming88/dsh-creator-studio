@@ -35915,7 +35915,7 @@ async function ACP_V2_SESSION_PROBE(input2) {
   const conn = app.connect(stream);
   let sessionId = "";
   try {
-    const init = await withTimeout(conn.agent.request("initialize", { protocolVersion: 2, info: { name: "creator-studio", version: "0.28.5" }, capabilities: {} }), 6e4, "ACP initialize");
+    const init = await withTimeout(conn.agent.request("initialize", { protocolVersion: 2, info: { name: "creator-studio", version: "0.28.6" }, capabilities: {} }), 6e4, "ACP initialize");
     if (init?.protocolVersion !== 2) throw new Error(`ACP 2.0 \u534F\u5546\u5931\u8D25\uFF08\u6536\u5230 ${String(init?.protocolVersion)}\uFF09`);
     const started = await withTimeout(conn.agent.request("session/new", { cwd: input2.cwd, mcpServers: [] }), 6e4, "ACP session/new");
     sessionId = String(started?.sessionId ?? "");
@@ -36444,7 +36444,7 @@ var AcpV2Session = class {
     const agent = conn.agent;
     const init = await withTimeout2(agent.request("initialize", {
       protocolVersion: 2,
-      info: { name: "creator-studio", version: "0.28.5" },
+      info: { name: "creator-studio", version: "0.28.6" },
       capabilities: {}
     }), 6e4, "ACP initialize");
     this.initialize = init;
@@ -39931,9 +39931,20 @@ var RemoteServiceManager = class {
     return { ...installed, fresh };
   }
   async serviceInfo() {
-    if (!(await this.probe()).nodeVersion) return null;
-    const i = JSON.parse(await this.program("const i=read(infoPath);console.log(JSON.stringify(owned(i)?i:null));"));
-    if (i && (!Number.isInteger(i.port) || i.port < 1 || i.port > 65535 || !Number.isInteger(i.pid) || typeof i.token !== "string" || !i.token || i.root !== await this.root())) throw new RemoteServiceError("CORRUPT_SERVICE_INFO", "\u670D\u52A1\u5143\u6570\u636E\u65E0\u6548");
+    const target = this.options.host.root ? shellQuote(this.options.host.root) : `"$HOME/.local/share/dsh-creator-studio/${this.options.host.id}"`;
+    const body3 = "const i=read(infoPath);console.log(JSON.stringify(owned(i)?i:null));";
+    const command = [
+      'home=$(realpath -e -- "$HOME")',
+      `root=$(realpath -m -- ${target})`,
+      'case "$root" in "$home"/*) ;; *) exit 73;; esac',
+      'node="$root/node-v24.22.3/bin/node"',
+      'if test -x "$node"; then',
+      `"$node" -e ${shellQuote(prelude + "\n" + body3)} -- "$root" ${[this.stage, this.options.archiveHash, this.options.host.deploymentId ?? this.options.host.id].map(shellQuote).join(" ")}`,
+      'else printf "%s\\n" null; fi'
+    ].join("\n");
+    const i = JSON.parse(await this.exec(command));
+    if (!i || i.nodeVersion === null) return null;
+    if (!Number.isInteger(i.port) || i.port < 1 || i.port > 65535 || !Number.isInteger(i.pid) || typeof i.token !== "string" || !i.token) throw new RemoteServiceError("CORRUPT_SERVICE_INFO", "\u670D\u52A1\u5143\u6570\u636E\u65E0\u6548");
     return i;
   }
   async status() {
@@ -40569,7 +40580,12 @@ var LocalRemoteController = class {
           }
           this.tunnel = tunnel;
           url2 = tunnel.url;
+          let firstToken = true;
           token = async () => {
+            if (firstToken && managedToken) {
+              firstToken = false;
+              return managedToken;
+            }
             const fresh = await manager.serviceInfo();
             if (!fresh) fail3("AUTH_REQUIRED");
             return fresh.token;

@@ -128,8 +128,21 @@ export class RemoteServiceManager {
     return {...installed,fresh};
   }
   async serviceInfo():Promise<ManagedServiceInfo|null>{
-    if(!(await this.probe()).nodeVersion)return null;const i=JSON.parse(await this.program("const i=read(infoPath);console.log(JSON.stringify(owned(i)?i:null));"));
-    if(i&&(!Number.isInteger(i.port)||i.port<1||i.port>65535||!Number.isInteger(i.pid)||typeof i.token!=='string'||!i.token||i.root!==await this.root()))throw new RemoteServiceError('CORRUPT_SERVICE_INFO','服务元数据无效');return i;
+    // One SSH round trip: resolve and verify the root, then read service.json only when Node exists.
+    const target=this.options.host.root?shellQuote(this.options.host.root):`"$HOME/.local/share/dsh-creator-studio/${this.options.host.id}"`;
+    const body="const i=read(infoPath);console.log(JSON.stringify(owned(i)?i:null));";
+    const command=[
+      'home=$(realpath -e -- "$HOME")',
+      `root=$(realpath -m -- ${target})`,
+      'case "$root" in "$home"/*) ;; *) exit 73;; esac',
+      'node="$root/node-v24.22.3/bin/node"',
+      'if test -x "$node"; then',
+      `"$node" -e ${shellQuote(prelude+'\n'+body)} -- "$root" ${[this.stage,this.options.archiveHash,this.options.host.deploymentId??this.options.host.id].map(shellQuote).join(' ')}`,
+      'else printf "%s\\n" null; fi',
+    ].join('\n');
+    const i=JSON.parse(await this.exec(command));
+    if(!i||i.nodeVersion===null)return null;
+    if(!Number.isInteger(i.port)||i.port<1||i.port>65535||!Number.isInteger(i.pid)||typeof i.token!=='string'||!i.token)throw new RemoteServiceError('CORRUPT_SERVICE_INFO','服务元数据无效');return i;
   }
   async status():Promise<{running:boolean;info:ManagedServiceInfo|null}>{const info=await this.serviceInfo();return {running:!!info,info};}
   async start(confirmed:boolean):Promise<ManagedServiceInfo>{this.confirm(confirmed);return this.serial(()=>this.startInternal());}

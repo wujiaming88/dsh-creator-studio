@@ -8,6 +8,9 @@
 - **修复**：两者改为在组件内渲染 `.cs-tooltipHost`（`position: fixed; inset: 0; z-index: 130; overflow: visible; pointer-events: none`）并把 Portal 挂入该宿主；宿主是 `.cs-shell` 的 DOM 后代，继承暖纸墨绿 token，浮层恢复深墨底 + 浅纸色文字、边框、阴影与同色箭头。`Tooltip` 的内容通过 `useLayoutEffect([Boolean(content)])` 绑定，内容由空变为非空时也能挂到壳内宿主；`InfoTip` 同样处理。
 - **规范**：DESIGN.md / AGENTS.md / docs/COMPONENTS.md 写明 Portal 必须留在壳内主题作用域，不得直接挂到 `document.body`；新增 `cs-tooltipHost` 样式。
 - **版本**：插件 `0.29.5`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema 与远端协议不变。
+
+v0.29.5 已通过 PR [#166](https://github.com/wujiaming88/dsh-creator-studio/pull/166) 合入 main（merge `6256e1e5d711b35600114d5e6bf6ddb40aa864c6`），annotated tag `v0.29.5`；官方 tarball SHA-256 `fc188cc9ee1158b7510dd00d119cfdcfbdd699dc0e38a58673659d7832ed49dc`，解包 plugin version `0.29.5`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.5`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `49aefe72…` / `15f9ba43…` / `36761ff0…` / `f76b685e…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `49aefe72…`、archiveHash `36761ff0…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（DSH 窗口当前仍在用户活跃使用，未重载）。
+
 ## v0.29.4：提示体系与后台刷新降噪
 
 - **问题**：远端工作区后台刷新只是低优先级活动，却以完整横幅显示在 composer 上方，视觉上抢占主操作区；项目内提示的 tone 只有 warn / info 两种，`tone="warning"` 实际会被当成 info，缺少统一的重要性分层与可复用的一次性反馈组件，容易在不同页面继续出现醒目但不重要的提示。

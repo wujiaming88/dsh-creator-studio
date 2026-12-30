@@ -36,7 +36,7 @@
 4. 只有认证、协议、版本、部署身份与能力检查成功才报告可运行。连接只创建自有回环隧道与鉴权 Peer，不隐式初始化；独立「连接并预检」不会安装或启动服务。
 5. 已有服务只接受可信 HTTPS 或明确 loopback HTTP，禁止 URL 用户信息、token 查询参数、跳转到其它地址及关闭 TLS 校验。配置里只保存授权引用；令牌由 DSH credentials 保存，不回显。
 
-托管连接不再重复探测环境：`serviceInfo()` 用一次 SSH 完成 root 校验与 `service.json` 读取（Node 不存在返回 null）；`connect()` 的首次登录复用刚读取的 `info.token`，后续 token 读取仍重新核验服务。2026-12-30 在真实 `devbox2` 上实测完整 `connect()` 从 5.0–5.5 秒降至 2.28–2.35 秒；剩余耗时约为一次服务信息 SSH、一次隧道 SSH、客户端登录 / 握手与一次工作区快照。
+托管连接不再重复探测环境：`serviceInfo()` 用一次 SSH 完成 root 校验与 `service.json` 读取（Node 不存在返回 null）；`connect()` 的首次登录复用刚读取的 `info.token`，后续 token 读取仍重新核验服务。2026-12-30 在真实 `devbox2` 上实测完整 `connect()` 从 5.0–5.5 秒降至约 2.3 秒（多轮 2.28–3.12 秒）；剩余耗时约为一次服务信息 SSH、一次隧道 SSH、客户端登录 / 握手与一次工作区快照。
 
 托管环境首版支持 Linux x64/arm64，需要标准 ssh、curl、tar、GNU realpath 与 SHA-256 工具。默认位于远端用户专用目录，程序、缓存和版本目录与永久 data/home、data/studio 分开。初始化可重试，只复用验证过的阶段。
 

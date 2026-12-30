@@ -18,7 +18,7 @@ export const REMOTE_PHASE_LABELS: Record<string, string> = {
  */
 export function createWorkLocationPicker(React: any, core: any) {
   const { useState, useEffect, useRef } = React;
-  const { Icon, Button } = core;
+  const { Icon, Button, InfoTip } = core;
 
   function WorkLocationPicker({
     location,
@@ -199,8 +199,8 @@ export function createWorkLocationPicker(React: any, core: any) {
               >
                 管理远端…
               </Button>
+              <InfoTip label="切换工作位置说明">切换工作位置不会移动或复制已有对话；旧主机的任务会继续运行。</InfoTip>
             </div>
-            <div className="cs-workLocationHint">切换工作位置不会移动或复制已有对话；旧主机的任务会继续运行。</div>
           </div>
         ) : null}
       </div>

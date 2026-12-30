@@ -1,5 +1,15 @@
-# 测试与验证（v0.28.6 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.29.0 · 远端 ACP 2.0 执行运行时）
 
+## v0.29.0 控件优先与图标系统（2026-12-30）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1305 tests** 全部通过；statements **95.81%** / branches **90.01%** / functions **96.41%** / lines **98.47%**；本次变更可执行行覆盖率 **100%（346 / 346）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **新增控件与图标**：`src/client/icons.ts` 改为 Lucide 本地语义注册表（全部 100+ 图标逐一渲染；旧名称别名与 `cpu` / `pencil` 补齐）；`ui-kit.tsx` 新增 `Tooltip` / `InfoTip` / `Stat` / `Tabs` / `TabPanel`，`Badge` / `Chip` 支持 `icon`。`client-core.test.tsx`、`client-ui-kit.test.tsx` 覆盖图标枚举、InfoTip 点击展示、Stat 文本、Tabs 切换与面板卸载，以及按钮 / 图标按钮 / 提示条 / 空态 / 图标徽标渲染。
+- **组件契约**：`ui-kit-contract.test.ts` 新增图标库来源断言（`lucide-react`、无手写 SVG、无旧 `ICON_PATHS`）、Radix Tabs / Tooltip 导入与 `Tabs` / `Tooltip` / `InfoTip` / `Stat` 文档 / 导出同步；既有组件导出、原生 Select、Modal / Drawer / Confirm 契约继续通过。
+- **页面回归**：`client-remote-config.test.tsx` 98 项通过（配置页手写 tab 改为 Radix Tabs、图标 Chip、Stat 概览、InfoTip 提示与 Bot 卡片）；`client-roles.test.tsx`、`client-skills.test.tsx`、`client-work-location.test.tsx`、`client-app.test.tsx` 全部通过；`client-ui-kit.test.tsx` 补齐 ResizeObserver 环境以支持 Tooltip。
+- **真实窗口**：抓取工具报告 macOS `sessionLocked: true`，未执行真实 DSH 窗口重载 / 截图；远端配置页、Bot / Skill 卡片、工作位置弹层与创作页提示的视觉验收状态为「有条件通过 · 真实窗口截图待补」，沿用既有 `v0273` 视觉证据，待会话解锁后补新截图与 manifest。
+- **版本**：插件 `0.29.0`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+
+以下 v0.28.6 及更早记录保留当时事实与哈希，不作为 v0.29.0 的自动化结果。
 ## v0.28.6 缩短托管远端建连耗时（2026-12-30）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1302 tests** 全部通过；statements **95.80%** / branches **90.03%** / functions **96.36%** / lines **98.47%**；本次变更可执行行覆盖率 **100%（18 / 18）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

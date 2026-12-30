@@ -399,6 +399,27 @@ export const STUDIO_CSS = `
 .cs-badge--success { background: color-mix(in srgb, var(--cs-success) 11%, transparent); color: var(--cs-success); }
 .cs-badge--warning { background: color-mix(in srgb, var(--cs-warn) 12%, transparent); color: var(--cs-warn); }
 .cs-badge--danger { background: color-mix(in srgb, var(--cs-error) 11%, transparent); color: var(--cs-error); }
+.cs-badge--icon::before { display: none; }
+.cs-chip--icon > svg { color: var(--cs-tone, var(--cs-brand)); opacity: .9; }
+.cs-tooltipTrigger { display: inline-flex; min-width: 0; max-width: 100%; }
+
+/* v0.28.7: icon-first info, tooltip and stat primitives. */
+.cs-tooltip { z-index: 120; max-width: min(360px, calc(100vw - 24px)); padding: 8px 10px; border: 1px solid var(--cs-border); border-radius: 9px; background: var(--cs-ink); color: var(--cs-ink-bone); box-shadow: var(--cs-shadow); font-size: 12px; line-height: 1.55; white-space: normal; overflow-wrap: anywhere; }
+.cs-tooltipArrow { fill: var(--cs-ink); }
+.cs-shell .cs-infoTip { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 999px; color: var(--cs-muted); }
+.cs-shell .cs-infoTip:hover { color: var(--cs-brand); }
+.cs-stat { display: inline-flex; align-items: center; gap: 9px; min-width: 0; padding: 7px 10px; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-surface); }
+.cs-statIcon { display: grid; place-items: center; width: 26px; height: 26px; flex: 0 0 26px; border-radius: 8px; background: color-mix(in srgb, var(--cs-tone, var(--cs-brand)) 10%, var(--cs-surface2)); color: var(--cs-tone, var(--cs-brand)); }
+.cs-statCopy { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; }
+.cs-statLabel { color: var(--cs-muted); font-size: 11px; }
+.cs-statValue { color: var(--cs-text); font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cs-tabsRoot { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cs-tabs { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--cs-border); min-width: 0; overflow-x: auto; }
+.cs-shell .cs-tab { appearance: none; display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--cs-muted); padding: 8px 12px; margin-bottom: -1px; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.cs-shell .cs-tab:hover { color: var(--cs-text); }
+.cs-shell .cs-tab[data-state="active"] { color: var(--cs-brand); border-bottom-color: var(--cs-brand); }
+.cs-tabCount { min-width: 18px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--cs-muted) 10%, transparent); font-size: 10.5px; line-height: 1.6; text-align: center; }
+.cs-tabPanel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .cs-metaText { color: var(--cs-muted); font-size: 11.5px; }
 
 .cs-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 220px; padding: 30px 18px; border: 1px dashed var(--cs-border-strong); border-radius: 17px; background: color-mix(in srgb, var(--cs-surface2) 60%, transparent); text-align: center; }
@@ -2514,7 +2535,7 @@ button.cs-focusTitle:hover { color: var(--cs-ink-bone); }
   box-shadow: var(--cs-shadow-soft);
 }
 .cs-shell .cs-skillLibraryHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 1px 2px 0; }
-.cs-shell .cs-skillLibraryTitle { color: var(--cs-text); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.cs-shell .cs-skillLibraryTitle { display: inline-flex; align-items: center; gap: 5px; color: var(--cs-text); font-size: 13px; font-weight: 600; line-height: 1.4; }
 .cs-shell .cs-skillLibraryCount { color: var(--cs-muted); font-size: 11px; font-variant-numeric: tabular-nums; line-height: 1.4; white-space: nowrap; }
 .cs-shell .cs-skillSearchBox { position: relative; display: flex; align-items: center; min-width: 0; }
 .cs-shell .cs-skillSearchIcon { position: absolute; left: 10px; display: inline-flex; color: var(--cs-muted); pointer-events: none; }

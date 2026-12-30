@@ -23,6 +23,17 @@ const PHASE_TONES: Record<string, string> = {
   error: 'danger',
 };
 
+const PHASE_ICONS: Record<string, string> = {
+  unconfigured: 'cloud',
+  disconnected: 'unplug',
+  connecting: 'loader',
+  ready: 'circleCheck',
+  'needs-update': 'circleAlert',
+  'auth-required': 'key',
+  incompatible: 'ban',
+  error: 'circleX',
+};
+
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
@@ -97,8 +108,8 @@ export function createRemoteConfigPage(React: any, core: any) {
   const { useEffect, useRef, useState, useSyncExternalStore } = React;
   const {
     Badge, Button, Card, Chip, ConfirmDialog, EmptyState, ErrorBoundary, Field, FieldGroup,
-    FormGrid, Icon, IconButton, InlineError, InlineLoading, Modal, Notice, PageHeading,
-    SegmentedControl, Select, Spinner, Switch, TextInput,
+    FormGrid, Icon, IconButton, InfoTip, InlineError, InlineLoading, Modal, Notice, PageHeading,
+    RoleAvatar, SegmentedControl, Select, Spinner, Stat, Switch, TabPanel, Tabs, TextInput, Tooltip,
   } = core;
 
   function RemoteConfigInner({ store, active = true, onUseForCreation }: any) {
@@ -666,7 +677,7 @@ export function createRemoteConfigPage(React: any, core: any) {
         <div className='cs-remoteWorkspace'>
           <aside className='cs-remoteHostsPane' aria-label='主机列表'>
             <div className='cs-remotePaneHead'>
-              <h2 className='cs-remotePaneTitle'><span className='cs-srOnly'>已保存主机</span><span aria-hidden='true'>主机</span></h2>
+              <h2 className='cs-remotePaneTitle'><Icon name='server' size={13} /><span className='cs-srOnly'>已保存主机</span><span aria-hidden='true'>主机</span></h2>
               {savedHosts.length ? <Badge tone='neutral'>{savedHosts.length}</Badge> : null}
             </div>
             {hostsLoading ? <InlineLoading label='正在读取主机…' /> : null}
@@ -687,9 +698,9 @@ export function createRemoteConfigPage(React: any, core: any) {
                       >
                         <span className='cs-remoteHostRowTop'>
                           <span className='cs-remoteHostRowName'>{host.name}</span>
-                          {active ? <Badge tone='brand'>当前使用</Badge> : null}
+                          {active ? <Badge tone='brand' icon='circleCheck'>当前使用</Badge> : null}
                         </span>
-                        <span className='cs-remoteHostRowMeta'>{hostSummary(host)}</span>
+                        <span className='cs-remoteHostRowMeta'><Icon name={host.mode === 'managed' ? 'terminal' : 'globe'} size={11} /> {hostSummary(host)}</span>
                       </Button>
                       <IconButton icon='trash' label={`移除主机：${host.name}`} tone='danger' disabled={anyBusy} onClick={() => setConfirm({ type: 'remove', id: host.id, name: host.name, active })} />
                     </div>
@@ -699,7 +710,7 @@ export function createRemoteConfigPage(React: any, core: any) {
             ) : (!hostsLoading && !initError ? <p className='cs-remotePaneEmpty'>还没有主机</p> : null)}
             <div className='cs-remoteDiscovered'>
               <div className='cs-remoteDiscoveredHead'>
-                <h2 className='cs-remoteDiscoveredTitle'><span className='cs-srOnly'>从本机 SSH 配置发现</span><span aria-hidden='true'>SSH 主机</span></h2>
+                <h2 className='cs-remoteDiscoveredTitle'><Icon name='terminal' size={12} /><span className='cs-srOnly'>从本机 SSH 配置发现</span><span aria-hidden='true'>SSH 主机</span></h2>
                 <Button size='sm' variant='quiet' icon='refresh' loading={sshBusy} aria-label='重新读取 SSH 配置' disabled={sshBusy || anyBusy} onClick={() => reloadSsh(true)} />
               </div>
               {sshError ? <InlineError>{sshError}</InlineError> : null}
@@ -714,9 +725,9 @@ export function createRemoteConfigPage(React: any, core: any) {
                         <div className='cs-remoteHostRowMain'>
                           <span className='cs-remoteHostRowTop'>
                             <span className='cs-remoteHostRowName'>{entry.alias}</span>
-                            {saved ? <Badge tone='success'>已保存</Badge> : null}
+                            {saved ? <Badge tone='success' icon='check'>已保存</Badge> : null}
                           </span>
-                          <span className='cs-remoteHostRowMeta'>{sshEntrySummary(entry)}</span>
+                          <span className='cs-remoteHostRowMeta'><Icon name='terminal' size={11} /> {sshEntrySummary(entry)}</span>
                         </div>
                         {!saved ? <Button size='sm' variant='quiet' icon='plus' loading={savingAlias === entry.alias} aria-label={`添加此主机：${entry.alias}`} disabled={anyBusy || (!!savingAlias && savingAlias !== entry.alias)} onClick={() => addDiscovered(entry)} /> : null}
                       </div>
@@ -800,8 +811,8 @@ export function createRemoteConfigPage(React: any, core: any) {
                           </div>
                         ) : null}
                       </span>
-                      <Badge tone='neutral'>{currentHost.mode === 'managed' ? 'SSH 主机' : '已有受信服务'}</Badge>
-                      <Badge tone={phaseTone}>{phaseLabel}</Badge>
+                      <Badge tone='neutral' icon={currentHost.mode === 'managed' ? 'terminal' : 'globe'}>{currentHost.mode === 'managed' ? 'SSH 主机' : '已有受信服务'}</Badge>
+                      <Badge tone={phaseTone} icon={PHASE_ICONS[phase]}>{phaseLabel}</Badge>
                     </div>
                   </div>
                 </div>
@@ -812,8 +823,8 @@ export function createRemoteConfigPage(React: any, core: any) {
                 {phase === 'error' && !view.message ? <Notice>连接失败，请检查本机 SSH 配置与远端服务后重试。</Notice> : null}
                 {ready || phase === 'needs-update' ? (
                   <div className='cs-remoteConfigSummary'>
-                    <span>{ready ? '远端运行时已连接' : '远端运行时待更新'}</span>
-                    {view.capabilities ? <span>运行中任务：{activeWorkLabel}</span> : null}
+                    <Chip small icon={ready ? 'plugZap' : 'circleAlert'} tone={ready ? 'var(--cs-success)' : 'var(--cs-warn)'}>{ready ? '远端运行时已连接' : '远端运行时待更新'}</Chip>
+                    {view.capabilities ? <Tooltip content='当前远端是否存在运行中的会话、待处理队列或尚未结算的操作。'><Chip small icon='activity' tone={activeWorkLabel === '无' ? 'var(--cs-success)' : activeWorkLabel === '有' ? 'var(--cs-warn)' : 'var(--cs-muted)'}>运行中任务：{activeWorkLabel}</Chip></Tooltip> : null}
                   </div>
                 ) : null}
                 {phase === 'connecting' ? <InlineLoading label='正在连接并预检…' /> : null}
@@ -858,7 +869,7 @@ export function createRemoteConfigPage(React: any, core: any) {
                       </div>
                       <Badge tone={prepare.status === 'done' ? 'success' : prepare.status === 'error' ? 'danger' : 'info'}>{prepare.status === 'done' ? '已完成' : prepare.status === 'error' ? '需要处理' : '进行中'}</Badge>
                     </div>
-                    {prepareRunning ? <p className='cs-remoteConfigHint'>后台继续，可切换页面。</p> : null}
+                    {prepareRunning ? <InfoTip label='后台继续，可切换页面'>后台继续，可切换页面；完成后会在本页刷新状态。</InfoTip> : null}
                     <div className='cs-remotePrepareProgress'>
                       <div className='cs-remotePrepareBar' role='progressbar' aria-label={progressLabel} aria-valuemin={0} aria-valuemax={prepare.steps.length} aria-valuenow={prepareCompleted} aria-valuetext={`已完成 ${prepareCompleted} / ${prepare.steps.length} 项`}>
                         <span style={{ width: `${Math.round((prepareCompleted / Math.max(1, prepare.steps.length)) * 100)}%` }} />
@@ -895,13 +906,13 @@ export function createRemoteConfigPage(React: any, core: any) {
                 {ready ? (
                   <>
                     <h2 className='cs-srOnly'>远端 Bot 运行副本</h2>
-                    <div className='cs-remoteTabs' role='tablist' aria-label='远端工作区'>
-                      <button type='button' role='tab' id='cs-remote-tab-models' aria-selected={workspaceTab === 'models'} aria-controls='cs-remote-panel-models' className={`cs-remoteTab${workspaceTab === 'models' ? ' cs-remoteTab--active' : ''}`} onClick={() => setWorkspaceTab('models')}>模型</button>
-                      <button type='button' role='tab' id='cs-remote-tab-bots' aria-selected={workspaceTab === 'bots'} aria-controls='cs-remote-panel-bots' className={`cs-remoteTab${workspaceTab === 'bots' ? ' cs-remoteTab--active' : ''}`} onClick={() => setWorkspaceTab('bots')}>Bot 副本</button>
-                      <button type='button' role='tab' id='cs-remote-tab-runtimes' aria-selected={workspaceTab === 'runtimes'} aria-controls='cs-remote-panel-runtimes' className={`cs-remoteTab${workspaceTab === 'runtimes' ? ' cs-remoteTab--active' : ''}`} onClick={() => setWorkspaceTab('runtimes')}>执行运行时</button>
-                    </div>
+                    <Tabs ariaLabel='远端工作区' value={workspaceTab} onChange={setWorkspaceTab} items={[
+                      { value: 'models', label: '模型', icon: 'cloud' },
+                      { value: 'bots', label: 'Bot 副本', icon: 'bot' },
+                      { value: 'runtimes', label: '执行运行时', icon: 'terminal' },
+                    ]}>
                     {workspaceTab === 'models' ? (
-                      <section className='cs-remoteTabPanel cs-remoteModelSection' role='tabpanel' id='cs-remote-panel-models' aria-label='远端模型'>
+                      <TabPanel value='models' className='cs-remoteModelSection' id='cs-remote-panel-models' aria-label='远端模型'>
                         {modelLoading && !modelConfig ? <InlineLoading label='正在读取远端模型…' /> : null}
                         {modelError ? <>
                           <InlineError>{modelError}</InlineError>
@@ -912,9 +923,9 @@ export function createRemoteConfigPage(React: any, core: any) {
                           <div className='cs-remoteModelToolbar'>
                             {modelConfig.available ? (
                               <div className='cs-remoteModelSummary' aria-label='远端模型概览'>
-                                <span>模型服务 <strong>{modelProviderList.length}</strong></span>
-                                <span>模型 <strong>{remoteModelCount}</strong></span>
-                                <span>凭据就绪 <strong>{credentialReadyCount}/{modelProviderList.length}</strong></span>
+                                <Stat icon='cloud' label='模型服务' value={modelProviderList.length} />
+                                <Stat icon='sparkle' label='模型' value={remoteModelCount} />
+                                <Stat icon='key' label='凭据就绪' value={`${credentialReadyCount}/${modelProviderList.length}`} tone={credentialReadyCount === modelProviderList.length ? 'var(--cs-success)' : 'var(--cs-warn)'} />
                               </div>
                             ) : <span />}
                             <div className='cs-remoteConfigActions'>
@@ -935,24 +946,24 @@ export function createRemoteConfigPage(React: any, core: any) {
                                   <div className='cs-remoteModelProvider' key={provider.id}>
                                     <div className='cs-remoteModelProviderHead'>
                                       <div className='cs-remoteModelProviderTitle'>
-                                        <span className='cs-remoteModelProviderName'>{provider.displayName || provider.id}</span>
-                                        {provider.displayName && provider.displayName !== provider.id ? <span className='cs-remoteModelProviderId'>{provider.id}</span> : null}
-                                        {isDefaultProvider ? <Badge tone='brand'>默认</Badge> : null}
+                                        <span className='cs-remoteModelProviderName'><Icon name='server' size={14} />{provider.displayName || provider.id}</span>
+                                        {provider.displayName && provider.displayName !== provider.id ? <Chip small icon='hash' className='cs-remoteModelProviderId'>{provider.id}</Chip> : null}
+                                        {isDefaultProvider ? <Badge tone='brand' icon='badgeCheck'>默认</Badge> : null}
                                       </div>
-                                      <Badge tone={credential.tone}>{credential.label}</Badge>
+                                      <Badge tone={credential.tone} icon={credential.tone === 'success' ? 'circleCheck' : credential.tone === 'warning' ? 'circleAlert' : 'minus'}>{credential.label}</Badge>
                                     </div>
                                     {provider.models?.length ? (
                                       <div className='cs-remoteModelChips' aria-label={`${provider.displayName || provider.id} 的模型`}>
                                         {provider.models.map((model: any) => {
                                           const isDefault = modelDefault?.provider === provider.id && modelDefault?.model === model.id;
                                           return (
-                                            <Chip key={model.id} small dot={isDefault} tone={isDefault ? 'var(--cs-brand)' : undefined} title={model.id}>
+                                            <Chip key={model.id} small icon={isDefault ? 'badgeCheck' : 'sparkle'} tone={isDefault ? 'var(--cs-brand)' : undefined} title={model.id}>
                                               {model.name || model.id}{isDefault ? ' · 默认' : ''}
                                             </Chip>
                                           );
                                         })}
                                       </div>
-                                    ) : <span className='cs-remoteConfigHint'>未列出模型</span>}
+                                    ) : <Chip small icon='circleSlash'>未列出模型</Chip>}
                                   </div>
                                 );
                               })}
@@ -965,10 +976,10 @@ export function createRemoteConfigPage(React: any, core: any) {
                             <div className='cs-remoteModelDefault'>
                               <div className='cs-remoteModelDefaultHead'>
                                 <div className='cs-remoteModelDefaultCopy'>
-                                  <span className='cs-remoteModelDefaultLabel'>默认模型</span>
-                                  <span className='cs-remoteModelDefaultValue'>{modelDefault ? `${modelDefault.provider} / ${modelDefault.model}` : '未设置'}</span>
+                                  <span className='cs-remoteModelDefaultLabel'><Icon name='sparkle' size={12} />默认模型</span>
+                                  {modelDefault ? <Chip icon='cpu' title={`${modelDefault.provider} / ${modelDefault.model}`}>{modelDefault.provider} / {modelDefault.model}</Chip> : <Chip small icon='circleSlash'>未设置</Chip>}
                                 </div>
-                                <Badge tone={defaultStatus.tone}>{defaultStatus.label}</Badge>
+                                <Badge tone={defaultStatus.tone} icon={defaultStatus.available ? 'circleCheck' : defaultStatus.known ? 'circleAlert' : 'circleHelp'}>{defaultStatus.label}</Badge>
                               </div>
                               {defaultStatus.message ? (
                                 <Notice tone={defaultStatus.known ? 'warn' : 'info'} icon={defaultStatus.known ? 'alert' : 'info'}>
@@ -976,7 +987,7 @@ export function createRemoteConfigPage(React: any, core: any) {
                                 </Notice>
                               ) : null}
                               {canSetDefault ? (
-                                <Select
+                                <div className='cs-remoteModelSelectRow'><Icon name='sliders' size={14} /><Select
                                   aria-label='设置默认模型'
                                   value={currentDefaultOption?.usable ? currentDefaultValue : ''}
                                   disabled={anyBusy || modelSyncBusy || modelLoading}
@@ -996,16 +1007,16 @@ export function createRemoteConfigPage(React: any, core: any) {
                                       })}
                                     </optgroup>
                                   ) : null))}
-                                </Select>
+                                </Select></div>
                               ) : null}
                             </div>
                           ) : null}
                         </> : null}
-                      </section>
+                      </TabPanel>
                     ) : workspaceTab === 'bots' ? (
-                      <section className='cs-remoteTabPanel' role='tabpanel' id='cs-remote-panel-bots' aria-label='远端 Bot 运行副本'>
+                      <TabPanel value='bots' id='cs-remote-panel-bots' aria-label='远端 Bot 运行副本'>
                         <div className='cs-remoteBotToolbar'>
-                          <span className='cs-remoteBotCount'>远端 Bot {roles.length} 个</span>
+                          <Badge tone='neutral' icon='bot'>远端 Bot {roles.length} 个</Badge>
                           <div className='cs-remoteConfigActions'>
                             <Button size='sm' variant='quiet' icon='refresh' loading={snapshotBusy} aria-label='刷新远端 Bot' disabled={snapshotBusy || anyBusy} onClick={() => setSnapshotKey(key => key + 1)} />
                             <Button size='sm' icon='upload' disabled={snapshotBusy || anyBusy || !!deploymentPending} onClick={openSource}>从本机模板部署</Button>
@@ -1020,19 +1031,28 @@ export function createRemoteConfigPage(React: any, core: any) {
                             const deployment = snapshot?.deployments?.[role.id];
                             return (
                               <div className='cs-remoteConfigBot' key={role.id}>
-                                <div className='cs-remoteConfigBotName'>{role.name}</div>
-                                {role.description ? <div className='cs-remoteConfigBotMeta'>{role.description}</div> : null}
-                                <div className='cs-remoteConfigBotMeta'>模型：{role.model?.label || '远端 DSH 默认'}</div>
-                                {deployment ? <div className='cs-remoteConfigBotMeta'>来源版本 v{deployment.roleRevision} · {deployment.hash.slice(0, 8)} · Skill：{deployment.skills.map((skill: any) => `${skill.name} v${skill.version}`).join(' · ') || '无'}</div> : null}
+                                <div className='cs-remoteConfigBotHead'>
+                                  <RoleAvatar role={role} />
+                                  <div className='cs-remoteConfigBotName'>{role.name}</div>
+                                  {role.description ? <InfoTip label={`查看 ${role.name} 简介`}>{role.description}</InfoTip> : null}
+                                </div>
+                                <div className='cs-remoteConfigBotChips'>
+                                  <Chip small icon='cpu' title={role.model ? `${role.model.label} · ${role.model.provider}${role.model.reasoningLabel ? ` · ${role.model.reasoningLabel}` : ''}` : '在远端 DSH 中使用默认模型与默认推理等级'}>模型：{role.model?.label || '远端 DSH 默认'}</Chip>
+                                  {deployment ? <Chip small icon='gitBranch' title={`来源模板修订 v${deployment.roleRevision}`}>来源版本 v{deployment.roleRevision}</Chip> : null}
+                                  {deployment ? <Chip small icon='fingerprint' title={deployment.hash}>{deployment.hash.slice(0, 8)}</Chip> : null}
+                                  {deployment ? (deployment.skills.length ? deployment.skills.map((skill: any) => (
+                                    <Chip key={skill.id || skill.slug} small icon='skill' title={`${skill.name} v${skill.version}`}>{skill.name} v{skill.version}</Chip>
+                                  )) : <Chip small icon='circleSlash'>Skill：无</Chip>) : null}
+                                </div>
                               </div>
                             );
                           })}
                         </div>
-                      </section>
+                      </TabPanel>
                     ) : (
-                      <section className='cs-remoteTabPanel' role='tabpanel' id='cs-remote-panel-runtimes' aria-label='远端执行运行时'>
+                      <TabPanel value='runtimes' id='cs-remote-panel-runtimes' aria-label='远端执行运行时'>
                         <div className='cs-remoteBotToolbar'>
-                          <span className='cs-remoteBotCount'>ACP 2.0 执行运行时</span>
+                          <Chip icon='terminal'>ACP 2.0 执行运行时</Chip>
                           <div className='cs-remoteConfigActions'>
                             <Button size='sm' variant='quiet' icon='refresh' aria-label='刷新执行运行时' loading={runtimeLoading} disabled={runtimeLoading || anyBusy} onClick={() => setRuntimeKey(key => key + 1)} />
                           </div>
@@ -1056,26 +1076,26 @@ export function createRemoteConfigPage(React: any, core: any) {
                               return (
                                 <div className='cs-remoteRuntimeCard' key={info.id}>
                                   <div className='cs-remoteRuntimeHead'>
-                                    <div className='cs-remoteRuntimeName'>{info.name}</div>
-                                    <Badge tone={badgeTone}>{badgeLabel}</Badge>
+                                    <div className='cs-remoteRuntimeName'><span className='cs-remoteRuntimeGlyph' aria-hidden='true'><Icon name={info.id === 'dsh' ? 'sparkle' : info.id === 'codex' ? 'terminal' : 'bot'} size={14} /></span>{info.name}</div>
+                                    <Badge tone={badgeTone} icon={info.available ? 'circleCheck' : info.prepared ? 'circleAlert' : 'minus'}>{badgeLabel}</Badge>
                                   </div>
                                   {info.id === 'dsh' ? (
-                                    <div className='cs-remoteConfigBotMeta'>内置运行时，无需准备；模型与凭据由远端 DSH 配置。</div>
+                                    <div className='cs-remoteRuntimeMeta'><InfoTip label='DSH 运行时说明'>内置运行时，无需准备；模型与凭据由远端 DSH 配置。</InfoTip></div>
                                   ) : (
                                     <>
-                                      <div className='cs-remoteConfigBotMeta'>
-                                        CLI {info.cliVersion ? `v${info.cliVersion}` : '未检测到'}
-                                        {info.adapterVersion ? ` · ACP 适配器 v${info.adapterVersion}` : ''}
-                                        {info.models?.length ? ` · ${info.models.length} 个模型` : ''}
+                                      <div className='cs-remoteRuntimeMeta'>
+                                        <Chip small icon='terminal'>CLI {info.cliVersion ? `v${info.cliVersion}` : '未检测到'}</Chip>
+                                        {info.adapterVersion ? <Chip small icon='plug'>ACP 适配器 v{info.adapterVersion}</Chip> : null}
+                                        {info.models?.length ? <Chip small icon='boxes'>{info.models.length} 个模型</Chip> : null}
                                       </div>
                                       {info.prepared && (info.defaultModelId || info.defaultEffort || info.defaultMode || info.models?.length || info.modes?.length) ? (
                                         <div className='cs-remoteRuntimeConfig' aria-label={`${info.name} 默认配置`}>
-                                          <span title={info.defaultModelId || undefined}><b>默认模型</b>{modelLabel || '跟随 CLI 默认'}</span>
-                                          <span title={info.defaultEffort || undefined}><b>默认推理</b>{effortLabel || '跟随 CLI 默认'}</span>
-                                          <span title={info.defaultMode || undefined}><b>默认权限</b>{modeText}</span>
+                                          <Chip small icon='cpu' title={info.defaultModelId || undefined}><b>默认模型</b>{modelLabel || '跟随 CLI 默认'}</Chip>
+                                          <Chip small icon='gauge' title={info.defaultEffort || undefined}><b>默认推理</b>{effortLabel || '跟随 CLI 默认'}</Chip>
+                                          <Chip small icon='shield' title={info.defaultMode || undefined}><b>默认权限</b>{modeText}</Chip>
                                         </div>
                                       ) : null}
-                                      {info.message ? <div className='cs-remoteConfigBotMeta'>{info.message}</div> : null}
+                                      {info.message ? <Notice tone='warn' icon='alert'>{info.message}</Notice> : null}
                                       <div className='cs-remoteConfigActions'>
                                         <Button size='sm' icon='download' loading={runtimeBusy === info.id} disabled={anyBusy || runtimeBusy !== ''} onClick={() => setConfirm({ type: 'prepareRuntime', runtime: info.id, name: info.name })}>
                                           {info.prepared ? '重新准备 / 导入配置' : '准备运行时'}
@@ -1088,8 +1108,9 @@ export function createRemoteConfigPage(React: any, core: any) {
                             })}
                           </div>
                         ) : null}
-                      </section>
+                      </TabPanel>
                     )}
+                    </Tabs>
                   </>
                 ) : null}
               </Card>
@@ -1208,7 +1229,10 @@ export function createRemoteConfigPage(React: any, core: any) {
                                 {source.displayName !== source.id ? <span className='cs-remoteModelSourceId'>{source.id}</span> : null}
                                 <Badge tone={source.credentialConfigured ? 'success' : 'warning'}>{source.credentialConfigured ? '本机凭据已配置' : '本机无凭据'}</Badge>
                               </span>
-                              <span className='cs-remoteModelSourceMeta'>{source.id} · {source.models?.length || 0} 个模型{source.baseURL ? ` · ${source.baseURL}` : ''}</span>
+                              <span className='cs-remoteModelSourceMeta'>
+                                <Chip small icon='hash'>{source.id}</Chip>
+                                <Chip small icon='boxes'>{source.models?.length || 0} 个模型</Chip>
+                              </span>
                             </span>
                           </Button>
                         );
@@ -1241,8 +1265,10 @@ export function createRemoteConfigPage(React: any, core: any) {
                       </dl>
                       {canSyncCredential ? (
                         <div className='cs-remoteModelCredential'>
-                          <Switch checked={modelCredentialSync} onChange={setModelCredentialSync} label='同时同步本机凭据' disabled={modelSyncBusy} />
-                          <p className='cs-remoteConfigHint'>凭据不显示、不回显；关闭后只同步模型配置。{remoteSelectedProvider?.apiKeyEnv && modelCredentialSync ? '远端同名凭据会被更新。' : ''}</p>
+                          <div className='cs-remoteModelCredentialHead'>
+                            <Switch checked={modelCredentialSync} onChange={setModelCredentialSync} label='同时同步本机凭据' disabled={modelSyncBusy} />
+                            <InfoTip label='同步凭据说明'>凭据不显示、不回显；关闭后只同步模型配置。{remoteSelectedProvider?.apiKeyEnv && modelCredentialSync ? '远端同名凭据会被更新。' : ''}</InfoTip>
+                          </div>
                         </div>
                       ) : (
                         <Notice tone='warn' icon='alert'>本机模型服务「{selectedModelSource.displayName}」没有可用凭据；只会同步模型配置，远端仍需配置凭据后才能使用。</Notice>

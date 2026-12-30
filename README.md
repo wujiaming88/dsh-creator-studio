@@ -109,6 +109,7 @@ pnpm verify
 - [多执行运行时](docs/EXECUTION-RUNTIMES.md) — DSH / Codex / Claude Code 的 ACP 2.0 实现、配置隔离、Skill / MCP / 权限、验证结果与边界
 - [开发、验证与发布流程](docs/DEVELOPMENT.md) — feature 分支、PR、tag、真实回归与本机安装
 - [组件与控件复用规范](docs/COMPONENTS.md) — UI kit 组件 API、共享 CreateWorkspace / 工作位置 / 远端配置页与可访问性约定
+- [第三方开源组件与许可](docs/THIRD-PARTY-NOTICES.md) — Lucide 图标与 Radix UI 的许可与归属
 - [设计规范](DESIGN.md) — 暖纸与墨绿的视觉规范、token 与布局约束
 - [页面验收记录](docs/UI-ACCEPTANCE.md) — 真实 DSH 窗口截图、逐页判定与未验证边界
 - [测试与验证](docs/TESTING.md) — 当前自动化结果、覆盖率、真实远端只读验证与历史验证记录

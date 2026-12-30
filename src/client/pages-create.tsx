@@ -129,7 +129,7 @@ export function createCreatePages(React: any, core: any) {
   const {
     Icon, Spinner, Badge, RoleAvatar, Markdown, Drawer, Modal,
     Button, ButtonLink, IconButton, Card, Field, TextInput, TextArea, FileInput,
-    Select, SegmentedControl, InlineError, ConfirmDialog, EmptyState, Notice,
+    Select, SegmentedControl, InlineError, ConfirmDialog, EmptyState, Notice, InfoTip,
   } = core;
   const ConversationModelPicker = createConversationModelPicker(React, core);
 
@@ -665,7 +665,7 @@ export function createCreatePages(React: any, core: any) {
         ) : null}
 
         <div className="cs-briefFoot">
-          <span className="cs-briefHint">只有点击「开始创作」才会在当前对话开始执行；想改内容也可以先关掉，直接继续和 Bot 说。</span>
+          <InfoTip label="开始创作说明">只有点击「开始创作」才会在当前对话开始执行；想改内容也可以先关掉，直接继续和 Bot 说。</InfoTip>
           <div className="cs-briefActions">
             <Button variant="quiet" onClick={onClose} disabled={executing}>取消</Button>
             <Button
@@ -1748,7 +1748,7 @@ export function createCreatePages(React: any, core: any) {
                 新对话
               </Button>
             </div>
-            <p className="cs-conversationHint">一段对话固定一个 Bot；新对话需要重新选择 Bot。每段对话的消息、任务和附件各自保留。</p>
+            <div className="cs-conversationHint"><InfoTip label="对话规则说明">一段对话固定一个 Bot；新对话需要重新选择 Bot。每段对话的消息、任务和附件各自保留。</InfoTip></div>
             {listedConversations.length ? (
               <ul className="cs-conversationList" aria-label={conversationFilter === 'archived' ? '已归档的对话' : '进行中的对话'}>
                 {listedConversations.map(conversation => {

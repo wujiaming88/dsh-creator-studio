@@ -1,5 +1,7 @@
-# 实现说明 · v0.28.6 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
+# 实现说明 · v0.29.0 远端 ACP 2.0 执行运行时 + 统一工作位置 / 远端配置 + Bot 直聊
 
+> **v0.29.0 控件优先与图标系统**：`package.json` 新增 `lucide-react`；`src/client/icons.ts` 改为本地语义注册表（`ICONS` / `ICON_NAMES`），`ui-kit.tsx` 新增 Radix `Tabs` / `Tooltip`、`InfoTip`、`Stat`，`Badge` / `Chip` 支持 `icon`。`remote/config-page.tsx` 用 `Tabs` 替换手写 tab 按钮、`Stat` 呈现模型概览、图标 `Chip` / `Badge` 承载元数据、`InfoTip` 收起解释文字；`pages-studio.tsx` Bot 模型改为图标 `Chip`、Skill 版本徽标补图标；`pages-create.tsx` / `work-location.tsx` 的长说明改为 `InfoTip`。`styles.ts` 新增 `.cs-tooltip*` / `.cs-stat*` / `.cs-tabs*`，`remote/styles.ts` 调整配置页图标布局；无新颜色 token。插件 `0.29.0`，远端运行时保持 `0.28.3`。
+>
 > **v0.28.6 缩短托管远端建连**：`RemoteServiceManager.serviceInfo()` 由「probe + 读取 info」合并为一次 SSH（shell 内校验 root 后直接调用远端 Node 读取 `service.json`；Node 不存在输出 `null`），`LocalRemoteController.connect()` 首次登录直接复用刚读取的 `info.token`，后续读取 token 仍重新执行 `serviceInfo()` 核验服务。实测 `devbox2` 完整连接从 5.0–5.5 秒降至约 2.3 秒（多轮 2.28–3.12 秒）。插件 `0.28.6`，远端运行时保持 `0.28.3`。
 >
 > **v0.28.5 ACP 媒体工具**：`src/host/remote/mcp-server.ts` 在 stdio MCP 工具清单中加入 `creator_studio_image_generate` / `creator_studio_video_generate` / `creator_studio_audio_generate` / `creator_studio_3d_generate`（schema 来自 `createMediaTools`）；`RemoteStudioCoordinator.runMcpTool` 将 4 个媒体工具交给 `runAcpMediaTool`，用远端 DSH 的 `credentials` / `llm` 执行，产物写会话 `outputs/`。ACP 媒体调用复用 `mediaReceipt` 持久回执（同调用身份同参数返回已提交结果、参数冲突拒绝、`unknown` 不重发）、`businessRevision` 递增与终止 epoch 隔离；不经过 DSH 原生 Agent 校验。`REMOTE_RUNTIME_VERSION` / `MANAGED_RUNTIME_VERSION` 提升到 `0.28.3`；插件版本 `0.28.5`。

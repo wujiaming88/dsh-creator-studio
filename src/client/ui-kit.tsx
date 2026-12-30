@@ -1,8 +1,10 @@
-import { ICON_PATHS } from './icons';
+import { ICONS } from './icons';
 import { parseMarkdown } from './markdown';
 import * as RadixAlertDialog from 'radix-ui/alert-dialog';
 import * as RadixDialog from 'radix-ui/dialog';
 import * as RadixSwitch from 'radix-ui/switch';
+import * as RadixTabs from 'radix-ui/tabs';
+import * as RadixTooltip from 'radix-ui/tooltip';
 
 const ROLE_TONES = ['#3B82F6', '#7C5CFF', '#F25F7A', '#D97706', '#0EA5A4', '#8B5CF6', '#EC4899'];
 
@@ -43,25 +45,9 @@ export function createUiKit(React: any) {
     return VisibilityContext ? <VisibilityContext.Provider value={active}>{children}</VisibilityContext.Provider> : children;
   }
 
-  function Icon({ name, size = 18 }: any) {
-    const paths = ICON_PATHS[name] ?? ICON_PATHS.info;
-    return (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        focusable="false"
-        style={{ display: 'block', flexShrink: 0 }}
-      >
-        {paths.map((d: string, index: number) => <path key={index} d={d} />)}
-      </svg>
-    );
+  function Icon({ name, size = 18, strokeWidth = 1.8 }: any) {
+    const Glyph = ICONS[name] ?? ICONS.info;
+    return <Glyph size={size} strokeWidth={strokeWidth} aria-hidden="true" focusable="false" style={{ display: 'block', flexShrink: 0 }} />;
   }
 
   function Spinner({ size = 14 }: any) {
@@ -175,19 +161,24 @@ export function createUiKit(React: any) {
     return <Tag className={cx('cs-surface', className)} {...rest}>{children}</Tag>;
   }
 
-  function Badge({ tone = 'neutral', children }: any) {
-    return <span className={`cs-badge cs-badge--${tone}`}>{children}</span>;
+  function Badge({ tone = 'neutral', icon, children, className, ...rest }: any) {
+    return (
+      <span className={cx('cs-badge', `cs-badge--${tone}`, icon && 'cs-badge--icon', className)} {...rest}>
+        {icon ? <Icon name={icon} size={12} /> : null}
+        {children}
+      </span>
+    );
   }
 
-  /** 静态胶囊标签；带色点时用 tone + dot，区别于可点击的 toggle。 */
-  function Chip({ tone, small = false, dot = false, className, children, ...rest }: any) {
+  /** 静态胶囊标签；带色点时用 tone + dot，图标标签用 icon，区别于可点击的 toggle。 */
+  function Chip({ tone, small = false, dot = false, icon, className, children, ...rest }: any) {
     return (
       <span
-        className={cx('cs-chip', small && 'cs-chip--sm', className)}
+        className={cx('cs-chip', small && 'cs-chip--sm', icon && 'cs-chip--icon', className)}
         style={tone ? { '--cs-tone': tone } as any : undefined}
         {...rest}
       >
-        {dot ? <span className="cs-chipIcon" /> : null}
+        {icon ? <Icon name={icon} size={small ? 11 : 12} /> : dot ? <span className="cs-chipIcon" /> : null}
         {children}
       </span>
     );
@@ -391,6 +382,92 @@ export function createUiKit(React: any) {
   }
 
   /** 页内提示条：warn 用暖褐边与警示图标；action 放一个低优先级按钮。 */
+  /** 悬停 / 聚焦提示；简单说明优先用 InfoTip 图标，不把说明常驻为正文。 */
+  function Tooltip({ content, children, side = 'top' }: any) {
+    if (!content) return children;
+    return (
+      <RadixTooltip.Provider delayDuration={150}>
+        <RadixTooltip.Root>
+          <RadixTooltip.Trigger asChild><span className="cs-tooltipTrigger">{children}</span></RadixTooltip.Trigger>
+          <RadixTooltip.Portal>
+            <RadixTooltip.Content className="cs-tooltip" side={side} sideOffset={6} collisionPadding={8}>
+              {content}
+              <RadixTooltip.Arrow className="cs-tooltipArrow" />
+            </RadixTooltip.Content>
+          </RadixTooltip.Portal>
+        </RadixTooltip.Root>
+      </RadixTooltip.Provider>
+    );
+  }
+
+  /** 图标化的说明入口：label 必填作无障碍名；内容在悬停、聚焦或点击时展示。 */
+  function InfoTip({ label, children, side = 'top', className, iconSize = 13 }: any) {
+    const [open, setOpen] = useState(false);
+    return (
+      <RadixTooltip.Provider delayDuration={120}>
+        <RadixTooltip.Root open={open} onOpenChange={setOpen}>
+          <RadixTooltip.Trigger asChild>
+            <button
+              type="button"
+              className={cx('cs-iconButton', 'cs-infoTip', className)}
+              aria-label={label}
+              title={label}
+              onClick={() => setOpen(true)}
+            >
+              <Icon name="info" size={iconSize} />
+            </button>
+          </RadixTooltip.Trigger>
+          <RadixTooltip.Portal>
+            <RadixTooltip.Content className="cs-tooltip" side={side} sideOffset={6} collisionPadding={8}>
+              {children}
+              <RadixTooltip.Arrow className="cs-tooltipArrow" />
+            </RadixTooltip.Content>
+          </RadixTooltip.Portal>
+        </RadixTooltip.Root>
+      </RadixTooltip.Provider>
+    );
+  }
+
+  /** 图标 + 数值的概览项；用于替代「模型服务 3 / 凭据就绪 2/3」这类平铺文本。 */
+  function Stat({ icon, label, value, tone, title, className, ...rest }: any) {
+    return (
+      <span
+        className={cx('cs-stat', className)}
+        title={title}
+        style={tone ? { '--cs-tone': tone } as any : undefined}
+        {...rest}
+      >
+        {icon ? <span className="cs-statIcon"><Icon name={icon} size={15} /></span> : null}
+        <span className="cs-statCopy">
+          <span className="cs-statLabel">{label}</span>{' '}
+          <span className="cs-statValue">{value}</span>
+        </span>
+      </span>
+    );
+  }
+
+  /** Radix Tabs 封装：正确 tablist / tab / tabpanel 语义，图标 + 文本触发。 */
+  function Tabs({ ariaLabel, value, onChange, items, children, className }: any) {
+    return (
+      <RadixTabs.Root className={cx('cs-tabsRoot', className)} value={value} onValueChange={onChange}>
+        <RadixTabs.List className="cs-tabs" aria-label={ariaLabel}>
+          {items.map((item: any) => (
+            <RadixTabs.Trigger key={item.value} value={item.value} className="cs-tab" title={item.title} onClick={() => onChange?.(item.value)}>
+              {item.icon ? <Icon name={item.icon} size={14} /> : null}
+              <span>{item.label}</span>
+              {item.count !== undefined && item.count !== null ? <span className="cs-tabCount">{item.count}</span> : null}
+            </RadixTabs.Trigger>
+          ))}
+        </RadixTabs.List>
+        {children}
+      </RadixTabs.Root>
+    );
+  }
+
+  function TabPanel({ value, children, className, ...rest }: any) {
+    return <RadixTabs.Content value={value} className={cx('cs-tabPanel', className)} {...rest}>{children}</RadixTabs.Content>;
+  }
+
   function Notice({ tone = 'warn', icon, action, children, className }: any) {
     const warn = tone === 'warn';
     return (
@@ -796,6 +873,11 @@ export function createUiKit(React: any) {
     MultiSelect,
     FileInput,
     SegmentedControl,
+    Tooltip,
+    InfoTip,
+    Stat,
+    Tabs,
+    TabPanel,
     Notice,
     InlineError,
     InlineLoading,

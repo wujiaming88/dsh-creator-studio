@@ -134,7 +134,8 @@ describe('work location picker', () => {
     expect(sshRow.getAttribute('aria-controls')).toBe('cs-workLocationSshList');
     expect(within(sshRow).getByText('3 台已保存主机')).toBeTruthy();
     expect(within(menu).getByRole('button', { name: '管理远端…' })).toBeTruthy();
-    expect(within(menu).getByText('切换工作位置不会移动或复制已有对话；旧主机的任务会继续运行。')).toBeTruthy();
+    fireEvent.click(within(menu).getByLabelText('切换工作位置说明'));
+    expect(screen.getByText('切换工作位置不会移动或复制已有对话；旧主机的任务会继续运行。')).toBeTruthy();
 
     fireEvent.click(sshRow);
     expect(sshRow.getAttribute('aria-expanded')).toBe('true');

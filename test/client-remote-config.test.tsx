@@ -1450,7 +1450,7 @@ describe('remote config page · host lifecycle', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByRole('region', { name: '环境准备进度' })).toBeTruthy();
     expect(screen.getByText('正在准备远端环境')).toBeTruthy();
-    expect(screen.getByText('后台继续，可切换页面。')).toBeTruthy();
+    expect(screen.getByLabelText('后台继续，可切换页面')).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: '环境准备进度' }).getAttribute('aria-valuenow')).toBe('0');
     expect((screen.getByRole('button', { name: '准备环境并连接' }) as HTMLButtonElement).disabled).toBe(true);
     f.setPrepareProgress({ running: true, startedAt: 1, steps: { verify: { status: 'done', detail: '运行包与远端环境校验通过' }, node: { status: 'active', detail: '下载 Node 24.22.3 并校验 SHA-256' }, upload: { status: 'pending' }, install: { status: 'pending' } } });
@@ -1553,7 +1553,7 @@ describe('remote config page · host lifecycle', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByRole('region', { name: '远端更新进度' })).toBeTruthy();
     expect(screen.getByText('正在更新远端运行时')).toBeTruthy();
-    expect(screen.getByText('后台继续，可切换页面。')).toBeTruthy();
+    expect(screen.getByLabelText('后台继续，可切换页面')).toBeTruthy();
     expect((screen.getByRole('button', { name: '更新并连接' }) as HTMLButtonElement).disabled).toBe(true);
     finish({ host: hostA, phase: 'disconnected' });
     await waitFor(() => expect(f.api.connect).toHaveBeenCalledTimes(1));
@@ -1730,7 +1730,7 @@ describe('remote config page · execution runtimes', () => {
     expect(await screen.findByText('远端运行时已连接')).toBeTruthy();
     await waitFor(() => expect(f.api.runtimes).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole('tab', { name: '执行运行时' }));
-    const panel = await screen.findByRole('tabpanel', { name: '远端执行运行时' });
+    const panel = await screen.findByRole('tabpanel', { name: '执行运行时' });
     const codexCard = within(panel).getByText('Codex').closest('.cs-remoteRuntimeCard') as HTMLElement;
     fireEvent.click(within(codexCard).getByRole('button', { name: /准备运行时/ }));
     const dialog = await screen.findByRole('dialog', { name: '准备「Codex」执行运行时？' });
@@ -1745,7 +1745,7 @@ describe('remote config page · execution runtimes', () => {
     renderPage(f, { store });
     expect(await screen.findByText('远端运行时已连接')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: '执行运行时' }));
-    const resumedPanel = await screen.findByRole('tabpanel', { name: '远端执行运行时' });
+    const resumedPanel = await screen.findByRole('tabpanel', { name: '执行运行时' });
     expect(await within(resumedPanel).findByText(/Codex 运行时正在准备/)).toBeTruthy();
     release();
     expect(await screen.findByText('Codex 运行时已准备，可以在新对话中使用。')).toBeTruthy();
@@ -1759,7 +1759,7 @@ describe('remote config page · execution runtimes', () => {
     expect(await screen.findByText('远端运行时已连接')).toBeTruthy();
     await waitFor(() => expect(f.api.runtimes).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('tab', { name: '执行运行时' }));
-    const panel = await screen.findByRole('tabpanel', { name: '远端执行运行时' });
+    const panel = await screen.findByRole('tabpanel', { name: '执行运行时' });
     const codexCard = within(panel).getByText('Codex').closest('.cs-remoteRuntimeCard') as HTMLElement;
     fireEvent.click(within(codexCard).getByRole('button', { name: /准备运行时/ }));
     const dialog = await screen.findByRole('dialog', { name: '准备「Codex」执行运行时？' });
@@ -1781,7 +1781,7 @@ describe('remote config page · execution runtimes', () => {
     expect(await screen.findByText('远端运行时已连接')).toBeTruthy();
     await waitFor(() => expect(f.api.runtimes).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('tab', { name: '执行运行时' }));
-    const panel = await screen.findByRole('tabpanel', { name: '远端执行运行时' });
+    const panel = await screen.findByRole('tabpanel', { name: '执行运行时' });
     expect(await within(panel).findByText('ACP 2.0 执行运行时')).toBeTruthy();
     expect(within(panel).getByText('Codex')).toBeTruthy();
     expect(within(panel).getByText('Claude Code')).toBeTruthy();
@@ -1819,7 +1819,7 @@ describe('remote config page · execution runtimes', () => {
     (f.api.runtimes as any).mockRejectedValueOnce(new Error('运行时目录不可读'));
     renderPage(f);
     fireEvent.click(await screen.findByRole('tab', { name: '执行运行时' }));
-    const panel = await screen.findByRole('tabpanel', { name: '远端执行运行时' });
+    const panel = await screen.findByRole('tabpanel', { name: '执行运行时' });
     expect(await within(panel).findByText('运行时目录不可读')).toBeTruthy();
     fireEvent.click(within(panel).getByRole('button', { name: '刷新执行运行时' }));
     await waitFor(() => expect(within(panel).getByText('Codex')).toBeTruthy());
@@ -1829,21 +1829,21 @@ describe('remote config page · remote Bot copies', () => {
   it('switches the active host workspace between model and Bot tabs without stacking both sections', async () => {
     const f = fixture({ view: { host: hostA, phase: 'ready', capabilities }, hosts: savedHosts(hostA) });
     renderPage(f);
-    expect(await screen.findByRole('tabpanel', { name: '远端模型' })).toBeTruthy();
-    expect(screen.queryByRole('tabpanel', { name: '远端 Bot 运行副本' })).toBeNull();
+    expect(await screen.findByRole('tabpanel', { name: '模型' })).toBeTruthy();
+    expect(screen.queryByRole('tabpanel', { name: 'Bot 副本' })).toBeNull();
     expect(screen.getAllByRole('button', { name: '同步本机模型…' })).toHaveLength(1);
     const modelTab = screen.getByRole('tab', { name: '模型' });
     const botTab = screen.getByRole('tab', { name: 'Bot 副本' });
     expect(modelTab.getAttribute('aria-selected')).toBe('true');
     expect(botTab.getAttribute('aria-selected')).toBe('false');
     fireEvent.click(botTab);
-    expect(await screen.findByRole('tabpanel', { name: '远端 Bot 运行副本' })).toBeTruthy();
-    expect(screen.queryByRole('tabpanel', { name: '远端模型' })).toBeNull();
+    expect(await screen.findByRole('tabpanel', { name: 'Bot 副本' })).toBeTruthy();
+    expect(screen.queryByRole('tabpanel', { name: '模型' })).toBeNull();
     expect(botTab.getAttribute('aria-selected')).toBe('true');
     expect(await screen.findByText('远端 Bot 2 个')).toBeTruthy();
     fireEvent.click(modelTab);
-    expect(await screen.findByRole('tabpanel', { name: '远端模型' })).toBeTruthy();
-    expect(screen.queryByRole('tabpanel', { name: '远端 Bot 运行副本' })).toBeNull();
+    expect(await screen.findByRole('tabpanel', { name: '模型' })).toBeTruthy();
+    expect(screen.queryByRole('tabpanel', { name: 'Bot 副本' })).toBeNull();
   });
   it('renders compact model providers with default badges, provider ids and missing model lists', async () => {
     const modelConfig = {
@@ -1898,7 +1898,8 @@ describe('remote config page · remote Bot copies', () => {
     renderPage(f);
     fireEvent.click(await screen.findByRole('tab', { name: 'Bot 副本' }));
     expect(await screen.findByText('远端研究员')).toBeTruthy();
-    expect(screen.getByText('在远端整理资料')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('查看 远端研究员 简介'));
+    expect(await screen.findByText('在远端整理资料')).toBeTruthy();
     expect(screen.getByText(/模型：远端模型/)).toBeTruthy();
     expect(screen.getByText(/模型：远端 DSH 默认/)).toBeTruthy();
     expect(screen.getByText(/来源版本 v3/)).toBeTruthy();
@@ -1958,7 +1959,7 @@ describe('remote config page · remote Bot copies', () => {
     renderPage(f);
     await screen.findByRole('button', { name: '连接并预检' });
     expect(f.api.snapshot).not.toHaveBeenCalled();
-    expect(screen.queryByRole('region', { name: '远端 Bot 运行副本' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Bot 副本' })).toBeNull();
   });
 
   it('reports snapshot failures and empty remote Bot lists', async () => {
@@ -2012,7 +2013,7 @@ describe('remote config page · remote Bot copies', () => {
       modelSources: [{ id: 'ark', displayName: 'ark', api: 'openai-responses', baseURL: 'https://ark.example/api/v3', models: [{ id: 'm', name: '模型一' }], apiKeyEnv: 'ARK_API_KEY', credentialConfigured: true }],
     });
     renderPage(f);
-    expect(await screen.findByRole('tabpanel', { name: '远端模型' })).toBeTruthy();
+    expect(await screen.findByRole('tabpanel', { name: '模型' })).toBeTruthy();
     expect(await screen.findByText('ark')).toBeTruthy();
     expect(screen.getByText('凭据未配置')).toBeTruthy();
     expect(screen.getByLabelText('远端模型概览').textContent).toContain('模型服务 1');

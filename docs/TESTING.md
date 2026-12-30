@@ -8,6 +8,7 @@
 - **页面回归**：`client-remote-config.test.tsx` 98 项通过（配置页手写 tab 改为 Radix Tabs、图标 Chip、Stat 概览、InfoTip 提示与 Bot 卡片）；`client-roles.test.tsx`、`client-skills.test.tsx`、`client-work-location.test.tsx`、`client-app.test.tsx` 全部通过；`client-ui-kit.test.tsx` 补齐 ResizeObserver 环境以支持 Tooltip。
 - **真实窗口**：抓取工具报告 macOS `sessionLocked: true`，未执行真实 DSH 窗口重载 / 截图；远端配置页、Bot / Skill 卡片、工作位置弹层与创作页提示的视觉验收状态为「有条件通过 · 真实窗口截图待补」，沿用既有 `v0273` 视觉证据，待会话解锁后补新截图与 manifest。
 - **版本**：插件 `0.29.0`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+- **官方包与安装（2026-12-30）**：v0.29.0 已通过 PR [#156](https://github.com/wujiaming88/dsh-creator-studio/pull/156) 合入 main（merge `8e741c6e3472b87d5bbdb2d700a75434ff707634`），annotated tag `v0.29.0`；官方 tarball SHA-256 `c82ae1b992e4f86bbb4e92e8d49b60a83f1de059b0e930741236e495758a7095`，解包 plugin version `0.29.0`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.0`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `e1954900…` / `faa0b212…` / `a491e584…` / `3a322f01…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `e1954900…`、archiveHash `a491e584…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。
 
 以下 v0.28.6 及更早记录保留当时事实与哈希，不作为 v0.29.0 的自动化结果。
 ## v0.28.6 缩短托管远端建连耗时（2026-12-30）

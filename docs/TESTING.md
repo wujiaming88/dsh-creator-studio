@@ -7,8 +7,10 @@
 - **回归**：`client-ui-kit.test.tsx` 的 Tooltip / InfoTip 作用域与延迟内容绑定测试通过；组件契约、设计契约与原有导航 / 路由测试通过；展开态直接渲染按钮、不挂 Tooltip。
 - **真实窗口**：自动化与 DOM 行为通过；DSH 窗口当前仍在用户活跃使用，未重载窗口、未执行真窗截图，状态为「有条件通过 · 真实窗口截图待补」，视觉证据沿用 `v0273`。待 DSH 空闲后补拍：折叠导航图标悬停 / 聚焦的右侧深色提示（含带数量示例），以及 v0.29.5 运行中任务 InfoTip、v0.29.4 后台刷新 quiet 状态。
 - **版本**：插件 `0.29.6`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+- **官方包与安装（2026-12-30）**：v0.29.6 已通过 PR [#168](https://github.com/wujiaming88/dsh-creator-studio/pull/168) 合入 main（merge `21cef1281378974e7c1d360fc3be8c3dd5602758`），annotated tag `v0.29.6`；官方 tarball SHA-256 `588f63297c3d78e7b5d99c57ea384ba61841d7d918797dbe735d0048da16e7b3`，解包 plugin version `0.29.6`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.6`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `19cf4635…` / `0480cc8b…` / `28877501…` / `ab637f6b…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `19cf4635…`、archiveHash `28877501…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。真实窗口截图待补（DSH 窗口当前仍在用户活跃使用，未重载）。
 
 以下 v0.29.5 及更早记录保留当时事实与哈希，不作为 v0.29.6 的自动化结果。
+
 ## v0.29.5 提示浮层继承主题 token（2026-12-30）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1315 tests** 全部通过；statements **95.86%** / branches **90.12%** / functions **96.43%** / lines **98.5%**；本次变更可执行行覆盖率 **100%（48 / 48）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

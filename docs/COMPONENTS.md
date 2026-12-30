@@ -1,6 +1,6 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：**v0.29.4（统一提示体系与后台刷新降噪）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)，图标唯一来源是 [`src/client/icons.ts`](../src/client/icons.ts)（Lucide，许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：**v0.29.5（提示浮层留在壳内主题作用域）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)，图标唯一来源是 [`src/client/icons.ts`](../src/client/icons.ts)（Lucide，许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 0. v0.24.0 创作页 Bot 直聊组件组合
 
@@ -116,8 +116,8 @@ export function createExamplePages(React: any, core: any) {
 | `Badge` | `tone`: `neutral` / `success` / `warning` / `danger` / `info` 等；`icon?`；`children`；`className?`；原生 span 属性 | 状态、阶段、草稿标记。始终「色 + 文字」双编码；不给普通装饰使用。任务书「待确认」warning；「执行中」「已完成」success。带 `icon` 时以图标替代默认圆点（`cs-badge--icon`）。 |
 | `Chip` | `small?`、`dot?`、`icon?`、`tone?`（色调）、`className?`、原生 span 属性 | 静态胶囊标签；不可点击的标签不要伪装成按钮。`icon` 用图标替代圆点承载模型 / 版本 / 来源 / Skill 等元数据；`title` 可提供完整值。 |
 | `Stat` | `icon?`、`label`、`value`、`tone?`、`title?`、`className?` | 图标 + 标签 + 数值的概览项（模型服务数 / 模型数 / 凭据就绪等）。用 `Stat` 替代「模型服务 3 模型 20 凭据就绪 3/3」的平铺文本；文本节点保留 `label + 空格 + value` 以便读屏与测试。 |
-| `Tooltip` | `content`、`children`、`side?`、`align?`、`heading?`、`delayDuration?`（默认 250ms） | Radix Tooltip 的薄封装；用于悬停 / 聚焦的简短解释。`content` 为空时原样返回 `children`；`heading` 渲染为提示标题，正文放在 `.cs-tooltipText`；`align` 默认 `center`。提示要避开标题与操作区时显式传 `side` + `align`。需要支持点击 / 触屏入口时用 `InfoTip`。 |
-| `InfoTip` | `label`（必填，无障碍名）、`children`（说明内容）、`side?`、`align?`、`heading?`、`delayDuration?`、`iconSize?` | 图标化的说明入口（22px info 按钮）；悬停、聚焦或点击时通过 Portal 显示说明，不把说明常驻为正文。默认延迟 250ms；`heading` + 正文形成「标题 / 说明」结构。仅用于解释 / 帮助，不替代错误提示或关键状态文字；`label` 由调用方写成具体问题（如「运行中任务说明」）。状态胶囊本身不要整体包成提示触发器；紧邻放置 `InfoTip`，并用 `side` / `align` 避开标题与操作区。 |
+| `Tooltip` | `content`、`children`、`side?`、`align?`、`heading?`、`delayDuration?`（默认 250ms） | Radix Tooltip 的薄封装；用于悬停 / 聚焦的简短解释。`content` 为空时原样返回 `children`；`heading` 渲染为提示标题，正文放在 `.cs-tooltipText`；`align` 默认 `center`。提示要避开标题与操作区时显式传 `side` + `align`。Portal 挂到组件内渲染的 `.cs-tooltipHost` 固定图层（作为 `.cs-shell` 后代继承 `--cs-*` token），**不要**直接挂到 `document.body`，否则背景 / 文字 token 失效。需要支持点击 / 触屏入口时用 `InfoTip`。 |
+| `InfoTip` | `label`（必填，无障碍名）、`children`（说明内容）、`side?`、`align?`、`heading?`、`delayDuration?`、`iconSize?` | 图标化的说明入口（22px info 按钮）；悬停、聚焦或点击时通过 Portal 显示说明，不把说明常驻为正文。默认延迟 250ms；`heading` + 正文形成「标题 / 说明」结构。仅用于解释 / 帮助，不替代错误提示或关键状态文字；`label` 由调用方写成具体问题（如「运行中任务说明」）。状态胶囊本身不要整体包成提示触发器；紧邻放置 `InfoTip`，并用 `side` / `align` 避开标题与操作区。与 `Tooltip` 共用 `.cs-tooltipHost` 固定图层，确保深墨底 / 浅字来自壳内主题 token。 |
 | `RoleAvatar` | `role`（至少 name）、`size`: `'sm' \| 'big' \| 'role'` | 首字圆形头像，颜色由名称派生；`aria-label` = role.name。 |
 | `Switch` | `checked`、`onChange(next)`、`label`、`disabled?` | 二元设置（如 DSH 评审）。v0.10.0 起由 Radix Switch 提供（`radix-ui`），保留 `role="switch"` / `aria-checked` / label 可见；表单内自动用隐藏 input 支持提交。 |
 | `Spinner` | `size?`（默认 14） | 纯视觉 spinner，无文字时可放在已带 `role="status"` 的容器内。不要单独作为加载反馈而不给文字。 |
@@ -200,7 +200,8 @@ export function createExamplePages(React: any, core: any) {
 
 ## 7. 版本记录
 
-- **v0.29.4（当前）**：建立提示体系：`Notice` 支持 `tone`（neutral / info / success / warning / error，兼容 warn / danger）与 `prominence`（quiet / inline / strong）及读屏语气；新增可复用 `Toast`；后台刷新改为页头标题旁 quiet 状态，不占 composer 上方。新增 `.cs-inlineNotice--quiet` / `--strong`、tone 变体与 `.cs-toastBody` / toast tone 样式；无新 token。
+- **v0.29.5（当前）**：`Tooltip` / `InfoTip` 的 Portal 改挂到壳内 `.cs-tooltipHost` 固定图层，继承 `.cs-shell` 的 `--cs-*` token；修复浮层直接挂 body 导致背景透明、与下层文字 / 按钮叠加不可读。无新 token。
+- **v0.29.4**：建立提示体系：`Notice` 支持 `tone`（neutral / info / success / warning / error，兼容 warn / danger）与 `prominence`（quiet / inline / strong）及读屏语气；新增可复用 `Toast`；后台刷新改为页头标题旁 quiet 状态，不占 composer 上方。新增 `.cs-inlineNotice--quiet` / `--strong`、tone 变体与 `.cs-toastBody` / toast tone 样式；无新 token。
 - **v0.29.3**：桌面主导航可收起为 68px 图标轨道并以按钮切换；收起时只保留品牌标、导航图标与计数徽标，导航按钮保留 `aria-label` / `title`，偏好持久化，窄屏保持横向导航。新增 `sidebarCollapse` / `sidebarExpand` 图标与 `.cs-sidebarHead` / `.cs-sidebarToggle` / `.cs-sidebarToggleLabel` / `.cs-sidebar--collapsed` 局部样式；无新 token。
 - **v0.29.2**：`Tooltip` / `InfoTip` 支持 `heading`、`align`、`delayDuration`；远端配置页「运行中任务」改为紧邻 InfoTip + 右侧顶部对齐的结构化提示，不遮挡主机标题与徽标；默认延迟改为 250ms。
 - **v0.29.1**：远端创作页优先使用 Host / 浏览器按 hostId + deploymentId 缓存的上次确认快照立即渲染，后台刷新显示内联提示；完全无缓存时显示 `.cs-remoteSkeleton` 工作区骨架（上下文胶囊、消息、composer 占位 + 主机名），不再整屏旋转器。

@@ -933,7 +933,7 @@ async function callTool(name, args, callId) {
 async function handle(message) {
   const method = typeof message?.method === "string" ? message.method : "";
   if (method === "initialize") {
-    send({ jsonrpc: "2.0", id: message.id, result: { protocolVersion: message.params?.protocolVersion || "2025-11-25", capabilities: { tools: {} }, serverInfo: { name: "creator-studio", version: "0.29.4" } } });
+    send({ jsonrpc: "2.0", id: message.id, result: { protocolVersion: message.params?.protocolVersion || "2025-11-25", capabilities: { tools: {} }, serverInfo: { name: "creator-studio", version: "0.29.5" } } });
     return;
   }
   if (method === "notifications/initialized") return;

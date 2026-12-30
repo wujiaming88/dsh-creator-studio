@@ -1,5 +1,14 @@
-# 测试与验证（v0.29.4 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.29.5 · 远端 ACP 2.0 执行运行时）
 
+## v0.29.5 提示浮层继承主题 token（2026-12-30）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1315 tests** 全部通过；statements **95.86%** / branches **90.12%** / functions **96.43%** / lines **98.5%**；本次变更可执行行覆盖率 **100%（48 / 48）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **Portal 作用域**：`client-ui-kit.test.tsx` 在 `.cs-shell` 内渲染 `InfoTip` 与 `Tooltip`，验证展开后的 `.cs-tooltip` 位于 `.cs-tooltipHost` 内且该宿主是 `.cs-shell` 后代，从而继承 `--cs-ink` / `--cs-ink-bone` 等设计 token；验证关闭状态不创建内容、点击 / 聚焦打开、`data-side` / `data-align` 位置属性与标题 / 正文结构；新增内容由空变为非空时宿主重新绑定的测试。
+- **回归**：组件契约 `ui-kit-contract.test.ts`、`design-contract.test.ts` 与配置页测试通过；`Tooltip` / `InfoTip` 的 API、位置参数与提示内容不变。
+- **真实窗口**：自动化与 DOM 行为通过；DSH 窗口当前仍在用户活跃使用，未重载窗口、未执行真窗截图，状态为「有条件通过 · 真实窗口截图待补」，视觉证据沿用 `v0273`。待 DSH 空闲后补拍：远端配置页「运行中任务」InfoTip 展开态（确认深墨底不透明、与下层标题 / 按钮不叠加），并补 v0.29.4 标题旁后台刷新 quiet 状态、v0.29.3 侧栏收起与 v0.29.2 的运行中任务提示。
+- **版本**：插件 `0.29.5`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+
+以下 v0.29.4 及更早记录保留当时事实与哈希，不作为 v0.29.5 的自动化结果。
 ## v0.29.4 提示体系与后台刷新降噪（2026-12-30）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1314 tests** 全部通过；statements **95.83%** / branches **90.1%** / functions **96.39%** / lines **98.5%**；本次变更可执行行覆盖率 **100%（71 / 71）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

@@ -517,7 +517,7 @@ describe('UI kit · Radix interaction primitives', () => {
 describe('UI kit · icon-first controls and explanation', () => {
   it('renders icon badges, chips, stats and an accessible info tip', async () => {
     render(
-      <div>
+      <div className="cs-shell">
         <C.Badge tone="success" icon="circleCheck">可用</C.Badge>
         <C.Chip small icon="cpu">模型</C.Chip>
         <C.Stat icon="cloud" label="模型服务" value="3" />
@@ -534,11 +534,14 @@ describe('UI kit · icon-first controls and explanation', () => {
     const tip = screen.getByText('远端当前离线，本地缓存仍可用。').closest('.cs-tooltip');
     expect(tip?.getAttribute('data-align')).toBe('start');
     expect(tip?.getAttribute('data-side')).toBe('right');
+    const host = tip?.closest('.cs-tooltipHost');
+    expect(host).toBeTruthy();
+    expect(host?.closest('.cs-shell')).toBeTruthy();
   });
 
   it('opens a structured tooltip from its focusable child and honours placement', async () => {
     render(
-      <div>
+      <div className="cs-shell">
         <C.Tooltip content="包含正在运行的会话、待处理队列与尚未结算的操作。" heading="运行中任务" side="right" align="start" delayDuration={0}>
           <button type="button">查看状态说明</button>
         </C.Tooltip>
@@ -550,6 +553,15 @@ describe('UI kit · icon-first controls and explanation', () => {
     const tip = screen.getByText('包含正在运行的会话、待处理队列与尚未结算的操作。').closest('.cs-tooltip');
     expect(tip?.getAttribute('data-align')).toBe('start');
     expect(tip?.getAttribute('data-side')).toBe('right');
+    expect(tip?.closest('.cs-tooltipHost')?.closest('.cs-shell')).toBeTruthy();
+  });
+
+  it('re-binds a tooltip host when content appears after mount', async () => {
+    const { rerender } = render(<div className="cs-shell"><C.Tooltip content=""><button type="button">查看说明</button></C.Tooltip></div>);
+    rerender(<div className="cs-shell"><C.Tooltip content="出现后的说明" delayDuration={0}><button type="button">查看说明</button></C.Tooltip></div>);
+    fireEvent.focus(screen.getByRole('button', { name: '查看说明' }));
+    await waitFor(() => expect(screen.getByText('出现后的说明')).toBeTruthy());
+    expect(screen.getByText('出现后的说明').closest('.cs-tooltipHost')?.closest('.cs-shell')).toBeTruthy();
   });
 
   it('switches icon tabs with Radix semantics and mounts only the active panel', () => {

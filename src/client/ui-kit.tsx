@@ -391,47 +391,59 @@ export function createUiKit(React: any) {
 
   /** 悬停 / 聚焦提示；简单说明优先用 InfoTip 图标，不把说明常驻为正文。 */
   function Tooltip({ content, children, side = 'top', align = 'center', heading, delayDuration = 250 }: any) {
+    const hostRef = useRef(null);
+    const [container, setContainer] = useState(null);
+    useLayoutEffect(() => { setContainer(hostRef.current); }, [Boolean(content)]);
     if (!content) return children;
     return (
-      <RadixTooltip.Provider delayDuration={delayDuration}>
-        <RadixTooltip.Root>
-          <RadixTooltip.Trigger asChild><span className="cs-tooltipTrigger">{children}</span></RadixTooltip.Trigger>
-          <RadixTooltip.Portal>
-            <RadixTooltip.Content className="cs-tooltip" side={side} align={align} sideOffset={6} collisionPadding={8}>
-              <TooltipBody heading={heading}>{content}</TooltipBody>
-              <RadixTooltip.Arrow className="cs-tooltipArrow" />
-            </RadixTooltip.Content>
-          </RadixTooltip.Portal>
-        </RadixTooltip.Root>
-      </RadixTooltip.Provider>
+      <>
+        <RadixTooltip.Provider delayDuration={delayDuration}>
+          <RadixTooltip.Root>
+            <RadixTooltip.Trigger asChild><span className="cs-tooltipTrigger">{children}</span></RadixTooltip.Trigger>
+            <RadixTooltip.Portal container={container}>
+              <RadixTooltip.Content className="cs-tooltip" side={side} align={align} sideOffset={6} collisionPadding={8}>
+                <TooltipBody heading={heading}>{content}</TooltipBody>
+                <RadixTooltip.Arrow className="cs-tooltipArrow" />
+              </RadixTooltip.Content>
+            </RadixTooltip.Portal>
+          </RadixTooltip.Root>
+        </RadixTooltip.Provider>
+        <div ref={hostRef} className="cs-tooltipHost" />
+      </>
     );
   }
 
   /** 图标化的说明入口：label 必填作无障碍名；内容在悬停、聚焦或点击时展示。 */
   function InfoTip({ label, children, side = 'top', align = 'center', heading, className, iconSize = 13, delayDuration = 250 }: any) {
     const [open, setOpen] = useState(false);
+    const hostRef = useRef(null);
+    const [container, setContainer] = useState(null);
+    useLayoutEffect(() => { setContainer(hostRef.current); }, []);
     return (
-      <RadixTooltip.Provider delayDuration={delayDuration}>
-        <RadixTooltip.Root open={open} onOpenChange={setOpen}>
-          <RadixTooltip.Trigger asChild>
-            <button
-              type="button"
-              className={cx('cs-iconButton', 'cs-infoTip', className)}
-              aria-label={label}
-              title={label}
-              onClick={() => setOpen(true)}
-            >
-              <Icon name="info" size={iconSize} />
-            </button>
-          </RadixTooltip.Trigger>
-          <RadixTooltip.Portal>
-            <RadixTooltip.Content className="cs-tooltip" side={side} align={align} sideOffset={6} collisionPadding={8}>
-              <TooltipBody heading={heading}>{children}</TooltipBody>
-              <RadixTooltip.Arrow className="cs-tooltipArrow" />
-            </RadixTooltip.Content>
-          </RadixTooltip.Portal>
-        </RadixTooltip.Root>
-      </RadixTooltip.Provider>
+      <>
+        <RadixTooltip.Provider delayDuration={delayDuration}>
+          <RadixTooltip.Root open={open} onOpenChange={setOpen}>
+            <RadixTooltip.Trigger asChild>
+              <button
+                type="button"
+                className={cx('cs-iconButton', 'cs-infoTip', className)}
+                aria-label={label}
+                title={label}
+                onClick={() => setOpen(true)}
+              >
+                <Icon name="info" size={iconSize} />
+              </button>
+            </RadixTooltip.Trigger>
+            <RadixTooltip.Portal container={container}>
+              <RadixTooltip.Content className="cs-tooltip" side={side} align={align} sideOffset={6} collisionPadding={8}>
+                <TooltipBody heading={heading}>{children}</TooltipBody>
+                <RadixTooltip.Arrow className="cs-tooltipArrow" />
+              </RadixTooltip.Content>
+            </RadixTooltip.Portal>
+          </RadixTooltip.Root>
+        </RadixTooltip.Provider>
+        <div ref={hostRef} className="cs-tooltipHost" />
+      </>
     );
   }
 

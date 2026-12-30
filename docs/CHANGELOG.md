@@ -2,6 +2,14 @@
 
 > 按时间倒序记录各版本的产品变化、发布与验收事实。当前产品说明见 [README](../README.md)；自动化与真实验证见 [TESTING.md](TESTING.md)、[UI-ACCEPTANCE.md](UI-ACCEPTANCE.md)、[REMOTE-ACCEPTANCE.md](REMOTE-ACCEPTANCE.md)。旧版本中的界面、数据与行为只代表当时版本，不代表当前实现。
 
+## v0.29.0：控件优先与图标系统
+
+- **规范固化**：配置、状态与元数据不再以纯文本标签或整段平铺文本承载；可选项 / 开关 / 页内切换使用 `Select` / `Switch` / `SegmentedControl` / `Tabs` 等控件；简单说明改用 `InfoTip` / `Tooltip`，概览数字用 `Stat`，状态与元数据用带 `icon` 的 `Badge` / `Chip`。规则写入 [AGENTS.md](../AGENTS.md)、[DESIGN.md](../DESIGN.md)、[docs/COMPONENTS.md](COMPONENTS.md) 与设计 / 组件契约测试。
+- **图标库**：引入 Lucide（`lucide-react`，ISC / Feather MIT）并在 `src/client/icons.ts` 维护语义注册表与旧名称别名；`Icon` 统一渲染，页面禁止手写 SVG path 或直接依赖第三方图标包。新增图标库许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+- **组件库**：`ui-kit.tsx` 新增 Radix `Tabs` / `TabPanel` / `Tooltip`、`InfoTip`、`Stat`，`Badge` / `Chip` 支持 `icon`；`Tooltip` / `Tabs` 继承 Radix 的无障碍语义与焦点管理，图标库与控件保持仓库内可扩展。
+- **远端配置页**：手写 `role="tab"` 文本按钮改为 Radix `Tabs`（图标 + 文字）；模型概览改为 `Stat`，主机 / 模型 / Bot / 运行时元数据改为图标 `Chip` / `Badge`；Bot 简介、DSH 说明、后台继续等解释性文字改为 `InfoTip`；Bot 卡片加入 `RoleAvatar`、来源版本 / hash / Skill 胶囊。
+- **其他页面**：Bot 卡片模型改为 `cpu` 图标 `Chip`；Skill 库标题与计数、stable / 草稿徽标补充图标；本地创作页任务书 / 对话规则提示与工作位置说明改为 `InfoTip`。
+- **版本**：插件 `0.29.0`；远端运行时保持 `0.28.3`（本次为客户端 UI 与依赖调整）；数据模型、26 个动作、7 个工具、SQLite schema 与动作 API 不变。
 ## v0.28.6：缩短托管远端建连耗时
 
 - **诊断**：托管远端每次建连原来要串行发起 6 次独立 SSH（首次 serviceInfo 的 root 校验、环境 probe、service.json 读取，回环隧道，以及 client 首次取 token 时再次 probe + 读取 service.json）；实测 `devbox2` 完整 `connect()` 约 5.0–5.5 秒，其中 SSH 往返约 3.4–3.9 秒。网络本身正常：单次 SSH 约 0.62–0.72 秒，远端本机 `/capabilities` 24–28ms、`/snapshot` 约 0.5 秒。

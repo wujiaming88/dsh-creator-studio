@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createSeedData } from '../src/host/seed';
 import { createClientPlugin } from '../src/client/factory';
-import { ICON_PATHS } from '../src/client/icons';
+import { ICONS } from '../src/client/icons';
 import { isSkillDraftChanged, roleInitial, roleTone, skillFilesKey, skillMdText, stableFilesOf } from '../src/client/core';
 
 const ui = createClientPlugin(React);
@@ -21,7 +21,7 @@ describe('core UI components and helpers', () => {
   it('renders every icon path and falls back to info for unknown names', () => {
     const { container, rerender } = render(<C.Icon name="home" />);
     expect(container.querySelector('svg')).toBeTruthy();
-    for (const name of Object.keys(ICON_PATHS)) {
+    for (const name of Object.keys(ICONS)) {
       rerender(<C.Icon name={name} size={22} />);
       expect(container.querySelector('svg')).toBeTruthy();
     }

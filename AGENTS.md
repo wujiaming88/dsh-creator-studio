@@ -88,6 +88,7 @@
 ## 设计与页面验收（强制）
 
 - 设计规范是根目录 [DESIGN.md](DESIGN.md)；组件与控件的复用 API / 变体 / Radix 约定见 [docs/COMPONENTS.md](docs/COMPONENTS.md)；页面完成定义、截图证据与逐页判定在 [docs/UI-ACCEPTANCE.md](docs/UI-ACCEPTANCE.md)。新页面、改样式、改文案或改组件前先读这三份文件。
+- **控件优先与图标系统（强制）**：配置、可选项与状态不得用纯文本标签或大段平铺文本承载；优先使用 kit / Radix 的正确控件（`Field`、`Select`、`Switch`、`SegmentedControl`、`Tabs`、`Button` 等）。简单说明用 `InfoTip` / `Tooltip`，状态与元数据用带 `icon` 的 `Badge` / `Chip`，概览数字用 `Stat`；仅图标按钮必须有 `label` 与 `title`，状态不能只靠颜色 / 图标表达。图标唯一来源是 `src/client/icons.ts` 的 `Icon` 注册表（Lucide，ISC / Feather MIT，许可见 `docs/THIRD-PARTY-NOTICES.md`），页面禁止手写 SVG path 或直接 import 第三方图标包；新增/修改控件或图标先扩展 kit / 图标注册表并更新 `docs/COMPONENTS.md`、`test/client-ui-kit.test.tsx`、`test/ui-kit-contract.test.ts`。
 - **组件复用门禁**：页面新增 / 修改通用按钮、输入、字段、分段切换、提示条、空态、卡片、弹窗时，必须使用 kit 或先扩展 kit，不得在页面复制原子类。扩展时更新 `docs/COMPONENTS.md`、`test/client-ui-kit.test.tsx` 与 `test/ui-kit-contract.test.ts`；`pages-create.tsx` / `pages-studio.tsx` 不得出现 `.cs-btn`、`.cs-input`、`.cs-textarea`、`.cs-select`、`.cs-field`、`.cs-iconButton`、`.cs-inlineNotice`、`.cs-empty` 等原子类，也不得直接写裸的 `input / textarea / select`（唯一例外是 Skill 多选卡的 `type="checkbox"`；标题下上下文条的 Bot 选择器用 kit 的 `Select`，底层仍是原生 `<select>`）。
 - **页面完成门禁**：页面完成 = 功能正确 + 真实 DSH 窗口截图 + 对照 DESIGN.md 的评估记录。只跑过 vitest / jsdom、只看过代码或使用旧截图都不算完成；每个受影响页面在 build 后都要在真实 DSH 窗口重载并截图（裁掉 DSH 外部侧栏，保存到 `docs/screenshots/`），逐项检查正确性、视觉一致性、边界 / 错误 / 禁用态、可读可访问性与能力边界文案，在 `docs/UI-ACCEPTANCE.md` 写「通过 / 有条件通过 / 不通过」、剩余问题与未验证范围。
 - 全局生效：颜色、阴影、字体、圆角等 token 只在 `src/client/styles.ts` 的 `.cs-shell` 顶部定义一次；页面只消费 `var(--cs-*)` 与共享 `.cs-*` 类。改用新 token / 组件时同步 `DESIGN.md`、实现、`test/design-contract.test.ts` 与截图。截图只保留雕龙阁区域，不得包含 DSH 侧栏私人会话名、账号或其他产品内容。
@@ -133,7 +134,8 @@ pnpm release:pack vX.Y.Z # 从 origin/main HEAD 的 annotated tag 干净 worktre
 | `src/client/composer-model-picker.tsx` | 会话模型选择器：DSH 使用 `conversation.model.set`；ACP 运行时使用 `createRuntimeModelPicker`（模型 / 推理等级，动作 `conversation.runtime.set`）；含 catalog 加载 / 错误 / 重试 |
 | `src/client/chat-messages.ts` | DSH 原生会话事件 → 消息投影（`chatMessages`），保留角色、正文、附件与「加载更早」；没有 `buildMainComposerMessage` |
 | `src/client/pages-studio.tsx` | Bot / Skill 管理：Bot 编辑（名称 / 简介 / 设定 / Agent / 模型服务 / 模型 / 推理等级 / Skill 多选），Skill 库搜索 / 分类 / 上传 / 发布 / 回滚 / 删除 / A/B 文件差异与运行对比 |
-| `src/client/ui-kit.tsx` / `styles.ts` | UI kit 唯一组件源（Radix Dialog / AlertDialog / Switch / Drawer；原生 Select；`MultiSelect` 通用；`Markdown` 安全渲染；`ButtonLink`；`ErrorBoundary` 等）/ 暖纸墨绿 token 与 CSS |
+| `src/client/ui-kit.tsx` / `styles.ts` | UI kit 唯一组件源（Radix Dialog / AlertDialog / Switch / Drawer / Tabs / Tooltip；`InfoTip` / `Stat`；原生 Select；`MultiSelect` 通用；`Markdown` 安全渲染；`ButtonLink`；`ErrorBoundary` 等）/ 暖纸墨绿 token 与 CSS |
+| `src/client/icons.ts` | 本地 Lucide 图标注册表与语义别名（`ICONS` / `ICON_NAMES`）；页面只通过 `Icon` 使用，不直接 import 图标包；许可记录见 `docs/THIRD-PARTY-NOTICES.md` |
 | `src/client/markdown.ts` | 无依赖安全 Markdown parser：typed AST + `safeMarkdownUrl` / `safeMarkdownImageUrl`；链接仅显式 http(s) / mailto，图片仅显式 http(s)（懒加载 / `no-referrer`），支持裸 URL / 尖括号自动链接；原始 HTML 不执行 |
 | `src/client/factory.tsx` | 统一应用壳、四项导航、`chatAccess.retainSession`、快照 action / toast / busy 队列、本地草稿 map、远端控制 store 与独立错误边界 |
 | `src/client/work-location.tsx` | 紧凑 DSH 风格工作位置弹层：此计算机 / SSH 主机列表 / 管理远端；多主机候选、单活跃远端；无主机时引导配置；aria / Esc / 外部点击关闭 |

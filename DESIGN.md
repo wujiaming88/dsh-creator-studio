@@ -121,8 +121,10 @@ components:
     rounded: "{rounded.modal}"
 ---
 
-# 雕龙阁 Design System · v0.28.6（暖纸与墨绿 · 远端 ACP 执行运行时）
+# 雕龙阁 Design System · v0.29.0（暖纸与墨绿 · 控件优先与图标系统）
 
+> **v0.29.0：控件优先、图标承载信息。** 新增本地 Lucide 图标注册表（`src/client/icons.ts`，页面禁止手绘 SVG）与 `Tabs` / `TabPanel` / `Tooltip` / `InfoTip` / `Stat` 组件，`Badge` / `Chip` 支持 `icon`。远端配置页改为 Radix `Tabs` + 图标胶囊 + `Stat` 概览 + `InfoTip` 说明；Bot / Skill / 创作页与工作位置说明同步改为图标胶囊 / 提示。新增 `.cs-tooltip*` / `.cs-stat*` / `.cs-tabs*` 局部样式；无新颜色 token、字体或阴影体系。真实窗口截图待补。
+>
 > **v0.28.6：缩短托管远端建连耗时。** 无界面样式 / 组件 API 变更；优化本地 Host 的 SSH 服务信息读取与首次令牌复用。
 >
 > **v0.28.5：ACP 会话支持媒体生成工具。** 无界面样式 / 组件 API 变更；远端 Codex / Claude Code 会话的 Studio MCP Server 补齐 4 个媒体生成工具。
@@ -240,6 +242,13 @@ components:
 - 字重停在 400（衬线标题）、500–550（正文强调 / 按钮）、600（小标签 / badge）；不回到 700 的沉重粗字。
 
 ## 04 / Component Stylings
+
+### 控件优先与图标系统（v0.29.0）
+
+- **配置不是文本。** 可选项、开关、分段、页内切换与表单值必须由 `Select`、`Switch`、`SegmentedControl`、`Tabs`、`Field`、`TextInput`、`TextArea`、`Button` 等控件承载；不得用手写 `role="tab"` 的文本按钮、裸 `<span>` / `<div>` 配置标签或整段平铺文本代替控件。
+- **图标是信息的载体。** 图标统一从 `Icon` 读取，语义名称在 [`src/client/icons.ts`](src/client/icons.ts) 注册（Lucide，ISC / Feather MIT，许可见 [docs/THIRD-PARTY-NOTICES.md](docs/THIRD-PARTY-NOTICES.md)）；页面不得手写 SVG path 或直接 import 图标包。简单说明用 `InfoTip` / `Tooltip`，状态与元数据用 `Badge` / `Chip` + `icon`，概览数字用 `Stat`，页内切换用 `Tabs`。
+- **图标不单独承担重要信息。** 仅图标按钮必须有 `label`（`aria-label`）与 `title`；只靠颜色或图标无法表达的阶段 / 状态仍保留可见文字或 `aria-label` / 提示。工具提示只放简短解释，不放错误详情或关键操作。
+- **开源基元留在仓库内。** 交互基于 `radix-ui`（Dialog / AlertDialog / Switch / Tabs / Tooltip），视觉由 `ui-kit.tsx` 与 `styles.ts` 的 token 统一承载；新增或修改控件先扩展 kit、图标注册表与许可记录，再在页面复用。
 
 ### 外壳与导航
 

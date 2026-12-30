@@ -13,7 +13,7 @@ import { skillFilesFromFolder, skillFilesFromZip } from './skill-upload';
 export function createStudioPages(React: any, core: any) {
   const { useState, useEffect, useRef, useMemo } = React;
   const {
-    Icon, Badge, RoleAvatar, Switch, PageHeading, Modal,
+    Icon, Badge, Chip, RoleAvatar, Switch, PageHeading, Modal,
     Button, IconButton, Card, Field, FieldGroup, FormGrid, TextInput, TextArea, Select, FileInput, SegmentedControl,
     InlineError, InlineLoading, EmptyState, ConfirmDialog,
   } = core;
@@ -72,14 +72,16 @@ export function createStudioPages(React: any, core: any) {
                     <div className="cs-roleBrief" title={role.description || role.instructions}>
                       {role.description || role.instructions.split('\n')[0] || '还没有简介'}
                     </div>
-                    <div
+                    <Chip
+                      small
+                      icon="cpu"
                       className="cs-roleModel"
                       title={role.model ? `${role.model.label} · ${role.model.provider}${role.model.reasoningLabel ? ` · ${role.model.reasoningLabel}` : ''}` : '在 DSH 中使用默认模型与默认推理等级'}
                     >
                       {role.model
                         ? `${role.model.label} · ${role.model.provider}${role.model.reasoningLabel ? ` · ${role.model.reasoningLabel}` : ''}`
                         : '跟随 DSH 默认模型'}
-                    </div>
+                    </Chip>
                   </div>
                   <IconButton
                     icon="edit"
@@ -635,8 +637,8 @@ export function createStudioPages(React: any, core: any) {
         <div className="cs-skillLayout">
           <aside className="cs-skillSidebar" aria-label="Skill 库">
             <div className="cs-skillLibraryHead">
-              <span className="cs-skillLibraryTitle">Skill 库</span>
-              <span className="cs-skillLibraryCount" aria-live="polite">{visibleSkills.length} / {skills.length}</span>
+              <span className="cs-skillLibraryTitle"><Icon name="bookMarked" size={14} />Skill 库</span>
+              <Badge tone="neutral" icon="layers" aria-live="polite">{visibleSkills.length} / {skills.length}</Badge>
             </div>
             <div className="cs-skillSearchBox">
               <span className="cs-skillSearchIcon" aria-hidden="true"><Icon name="search" size={14} /></span>
@@ -705,8 +707,8 @@ export function createStudioPages(React: any, core: any) {
                 <div className="cs-editorTitle">{selected.name}</div>
                 <div className="cs-skillSummary">{selected.description || '还没有说明'}</div>
                 <div className="cs-editorMeta">
-                  <Badge tone={draftChanged ? 'neutral' : 'success'}>v{selected.stableVersion} stable</Badge>
-                  {draftChanged ? <Badge tone="warning">草稿待发布</Badge> : null}
+                  <Badge tone={draftChanged ? 'neutral' : 'success'} icon={draftChanged ? 'circleDot' : 'badgeCheck'}>v{selected.stableVersion} stable</Badge>
+                  {draftChanged ? <Badge tone="warning" icon="pencil">草稿待发布</Badge> : null}
                 </div>
               </div>
               <div className="cs-editorActions">

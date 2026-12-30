@@ -2,6 +2,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import './client-support';
 import { createClientPlugin } from '../src/client/factory';
 
 const ui = createClientPlugin(React);
@@ -489,5 +490,55 @@ describe('UI kit · Radix interaction primitives', () => {
     unmount();
     await waitFor(() => expect(document.activeElement).toBe(opener));
     opener.remove();
+  });
+});
+
+describe('UI kit · icon-first controls and explanation', () => {
+  it('renders icon badges, chips, stats and an accessible info tip', async () => {
+    render(
+      <div>
+        <C.Badge tone="success" icon="circleCheck">可用</C.Badge>
+        <C.Chip small icon="cpu">模型</C.Chip>
+        <C.Stat icon="cloud" label="模型服务" value="3" />
+        <C.InfoTip label="查看当前离线说明">远端当前离线，本地缓存仍可用。</C.InfoTip>
+      </div>,
+    );
+    expect(screen.getByText('可用')).toBeTruthy();
+    expect(screen.getByText('模型')).toBeTruthy();
+    expect(screen.getByText('模型服务').parentElement?.textContent).toContain('模型服务 3');
+    expect(screen.getByLabelText('查看当前离线说明')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('查看当前离线说明'));
+    await waitFor(() => expect(screen.getByText('远端当前离线，本地缓存仍可用。')).toBeTruthy());
+  });
+
+  it('switches icon tabs with Radix semantics and mounts only the active panel', () => {
+    const onChange = vi.fn();
+    const props = {
+      ariaLabel: '工作区',
+      onChange,
+      items: [
+        { value: 'models', label: '模型', icon: 'cloud' },
+        { value: 'runtimes', label: '执行运行时', icon: 'terminal' },
+      ],
+    };
+    const { rerender } = render(
+      <C.Tabs {...props} value="models">
+        <C.TabPanel value="models">模型内容</C.TabPanel>
+        <C.TabPanel value="runtimes">运行时内容</C.TabPanel>
+      </C.Tabs>,
+    );
+    expect(screen.getByRole('tab', { name: '模型' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tabpanel').textContent).toContain('模型内容');
+    expect(screen.queryByText('运行时内容')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: '执行运行时' }));
+    expect(onChange).toHaveBeenCalledWith('runtimes');
+    rerender(
+      <C.Tabs {...props} value="runtimes">
+        <C.TabPanel value="models">模型内容</C.TabPanel>
+        <C.TabPanel value="runtimes">运行时内容</C.TabPanel>
+      </C.Tabs>,
+    );
+    expect(screen.getByRole('tabpanel').textContent).toContain('运行时内容');
+    expect(screen.queryByText('模型内容')).toBeNull();
   });
 });

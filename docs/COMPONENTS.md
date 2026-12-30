@@ -1,12 +1,12 @@
 # 雕龙阁 UI Kit · 组件与控件复用规范
 
-> 版本：**v0.29.2（悬停提示不遮挡关键信息）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)，图标唯一来源是 [`src/client/icons.ts`](../src/client/icons.ts)（Lucide，许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）。本文是后续页面的组件选用、组合与扩展指南。
+> 版本：**v0.29.3（主导航可收起为图标轨道）**。雕龙阁只有一个外壳：侧栏 **创作 / Bot / Skill / 远端**。创作页由共享 `CreateWorkspace` 承载，本地与远端各自提供适配器；上下文条最左是 `WorkLocationPicker`（此计算机 / SSH / 管理远端…），随后是必选 Bot、模型、Skill 摘要；远端当前对话另有 Preset。侧栏「远端」是正常配置页（`RemoteConfigPage`）。**v0.19.0 删除了**旧 `MainQuestionDialog`、`MainModelPicker`、旧「工作台」Drawer、`MainApprovalList` / `MainJobList`、`ChannelChip` 与平台页；**v0.20.0 的会话级 `ConversationModelPicker` 保留**。视觉 token 与使用红线见 [DESIGN.md](../DESIGN.md)；组件实现唯一来源是 [`src/client/ui-kit.tsx`](../src/client/ui-kit.tsx)，图标唯一来源是 [`src/client/icons.ts`](../src/client/icons.ts)（Lucide，许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）。本文是后续页面的组件选用、组合与扩展指南。
 
 ## 0. v0.24.0 创作页 Bot 直聊组件组合
 
 ### v0.26.0 统一外壳、工作位置与共享创作界面
 
-应用只有一个外壳和四个侧栏入口：**创作 / Bot / Skill / 远端**；没有顶部「本地创作 / 远端创作」切换条，也没有独立远端创作页 / 远端页头 tab / 旧远端布局 CSS。`src/client/factory.tsx` 负责导航、工作位置状态、远端 `RemoteControlStore`、本地草稿 map 与独立错误边界；本地 snapshot 失败时仍渲染外壳、工作位置选择器与远端配置入口。`VisibilityScope({ active, children })` 仍是共享 kit 的可见性边界（inactive 时 Modal / Drawer / ConfirmDialog 不渲染 Portal、不获取焦点）。
+应用只有一个外壳和四个侧栏入口：**创作 / Bot / Skill / 远端**；没有顶部「本地创作 / 远端创作」切换条，也没有独立远端创作页 / 远端页头 tab / 旧远端布局 CSS。桌面侧栏主导航可收起为 68px 图标轨道（`.cs-sidebar--collapsed`），切换按钮 `.cs-sidebarToggle` 位于 `.cs-sidebarHead` 品牌行右侧，偏好存 `creator-studio.sidebar.collapsed`；收起时仅保留品牌标、图标与计数徽标，导航按钮仍保留 `aria-label` / `title`；≤860px 保持顶部横向导航并隐藏切换按钮。`src/client/factory.tsx` 负责导航、工作位置状态、远端 `RemoteControlStore`、本地草稿 map 与独立错误边界；本地 snapshot 失败时仍渲染外壳、工作位置选择器与远端配置入口。`VisibilityScope({ active, children })` 仍是共享 kit 的可见性边界（inactive 时 Modal / Drawer / ConfirmDialog 不渲染 Portal、不获取焦点）。
 
 - **工作位置（`work-location.tsx`）**：紧凑 `Button` 触发器 + 绝对定位弹层（`role="dialog" aria-label="工作位置"`），显示「此计算机 / SSH（主机列表）/ 管理远端…」。主机行用 `aria-pressed`，状态用文字 + 小圆点；Esc / 外部点击关闭、触发按钮带 `aria-haspopup` / `aria-expanded`。可保存 / 发现多台主机，但单活跃远端；无主机时显示「还没有配置远端主机」与配置入口。样式只用暖纸墨绿 token（`.cs-workLocation*` 在 `styles.ts`）。
 - **共享 `CreateWorkspace`（`pages-create.tsx`）**：props 除原有本地行为外，支持 `chat`、`artifactHref` / `artifactAvailable` / `loadArtifactText`、`draftController`、`composerDisabled`、`specLocked`、`locationPicker`、`extraContext`、`composerNotices`、`extraComposerActions`、`taskExtras`、`stageForCreation`、`archiveBlocked`。本地 `CreatePage` 包装保留 `useConversation` / `usePendingQuestion` 与本地 artifact URL；`factory` 以受控 `draftController` 按对话保留本地草稿。远端适配器传入远程 chat、CAS `runAction`、远端交互弹窗、Preset、停止 / 队列 / 放弃与权威 `archiveBlocked`；不再复制消息流、composer、任务 / 对话 Drawer 或预览 Modal。
@@ -160,7 +160,7 @@ export function createExamplePages(React: any, core: any) {
 - **A/B 输出 / 评审面板**：`.cs-compareCard`、`.cs-judgePanel`、`.cs-skillDiff*` 展示模型输出与文件差异，不是卡面基元 `Card` 的 shadow 规格。
 - **`BotQuestionDialog`（页面专属）**：`Modal` + `Button` / `TextInput` / `Notice` / `InlineError` + `.cs-ask*`；只读当前会话的原生 `PendingQuestion` 并回传。不能自造第二套 userQuestions 通道或第二个弹窗框架。
 - **`ConversationModelPicker`（页面专属，v0.20.0）**：`Button` 触发器 + `role="menu"` / `role="menuitemradio"` 自绘菜单 + `Spinner` / 文案；`.cs-composerModel*` 只作为 composer 模型选择器专属布局，不是全局弹层，不复用旧 `MainModelPicker`。菜单的根 / 模型 / 推理等级三层面板由 `aria-expanded` 与焦点管理驱动。
-- **应用外壳导航 / 品牌 / toast**：侧栏 `cs-brand`、`cs-navItem` 与 toast 是 shell 级专属元素；只保留现有样式，不升级为通用 Button。加载错误里的重试按钮使用 kit `Button`。
+- **应用外壳导航 / 品牌 / toast**：侧栏 `cs-brand`、`cs-sidebarHead`、`cs-sidebarToggle`、`cs-navItem` 与 toast 是 shell 级专属元素；只保留现有样式，不升级为通用 Button。收起态由 `.cs-sidebar--collapsed`（仅 ≥861px 生效）承载，图标使用本地注册表的 `sidebarCollapse` / `sidebarExpand`。加载错误里的重试按钮使用 kit `Button`。
 - **创作会话主区（v0.19.0）**：`.cs-createPage` / `.cs-createTop` / `.cs-createHeading` / `.cs-createStage` / `.cs-mainChat*` / `.cs-startHero` / `.cs-startHeroTop` / `.cs-startHeroHead` / `.cs-startHeroNote` / `.cs-startBotGrid` / `.cs-startBotCard` / `.cs-chatStream` / `.cs-chatMsg` / `.cs-chatMeta` / `.cs-chatBubble` / `.cs-chatFiles` / `.cs-chatComposer` / `.cs-chatComposer--start` / `.cs-composer*` / `.cs-botPicker` / `.cs-botSelect*` / `.cs-botPrompt` / `.cs-task*` / `.cs-deliverables*` / `.cs-artifact*` / `.cs-briefPreview*` / `.cs-briefReview` / `.cs-conversation*` / `.cs-ask*` / `.cs-md*` 是创作页专属组合布局。v0.27.0 起空态由 `.cs-startHero`（Bot 选择卡 / 已选 Bot 摘要）与起始 composer 组成；`.cs-mainChatLog--status` 只是无消息状态提示。卡片 / 确认 / 表单仍复用 `Card`、`Button`、`IconButton`、`Notice`、`EmptyState`、`SegmentedControl` 等 kit 原子；不要为此另起第二套全局 nav 或通用组件。
 - **已删除，不是当前组合**（不得恢复）：`MainQuestionDialog`、`MainModelPicker`、`MainModelModal`、`MainApprovalList`、`MainJobList`、旧「工作台」Drawer 的待确认 / 任务 / 创作记录分区、平台 `ChannelChip` / `PlatformsPage`、`.cs-model*` / `.cs-rail*` / `.cs-createWorkspace`。v0.19 的「对话」Drawer 不是旧工作台；`docs/MAIN-BOT.md` / `docs/MULTI-TASK.md` 已删除。
 
@@ -199,7 +199,8 @@ export function createExamplePages(React: any, core: any) {
 
 ## 7. 版本记录
 
-- **v0.29.2（当前）**：`Tooltip` / `InfoTip` 支持 `heading`、`align`、`delayDuration`；远端配置页「运行中任务」改为紧邻 InfoTip + 右侧顶部对齐的结构化提示，不遮挡主机标题与徽标；默认延迟改为 250ms。
+- **v0.29.3（当前）**：桌面主导航可收起为 68px 图标轨道并以按钮切换；收起时只保留品牌标、导航图标与计数徽标，导航按钮保留 `aria-label` / `title`，偏好持久化，窄屏保持横向导航。新增 `sidebarCollapse` / `sidebarExpand` 图标与 `.cs-sidebarHead` / `.cs-sidebarToggle` / `.cs-sidebarToggleLabel` / `.cs-sidebar--collapsed` 局部样式；无新 token。
+- **v0.29.2**：`Tooltip` / `InfoTip` 支持 `heading`、`align`、`delayDuration`；远端配置页「运行中任务」改为紧邻 InfoTip + 右侧顶部对齐的结构化提示，不遮挡主机标题与徽标；默认延迟改为 250ms。
 - **v0.29.1**：远端创作页优先使用 Host / 浏览器按 hostId + deploymentId 缓存的上次确认快照立即渲染，后台刷新显示内联提示；完全无缓存时显示 `.cs-remoteSkeleton` 工作区骨架（上下文胶囊、消息、composer 占位 + 主机名），不再整屏旋转器。
 - **v0.29.0**：引入 Lucide 本地图标注册表、`Tooltip` / `InfoTip` / `Stat` / `Tabs` / `TabPanel`、`Badge` / `Chip` 图标与控件优先规则；远端配置页改用 Radix Tabs / Stat / InfoTip。
 - **v0.28.6**：托管远端建连合并服务信息读取并复用首次令牌；无组件 / 样式变更。

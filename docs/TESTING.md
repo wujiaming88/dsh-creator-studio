@@ -1,5 +1,15 @@
-# 测试与验证（v0.29.1 · 远端 ACP 2.0 执行运行时）
+# 测试与验证（v0.29.2 · 远端 ACP 2.0 执行运行时）
 
+## v0.29.2 悬停提示不遮挡主机信息（2026-12-30）
+
+- **完整 `pnpm verify` exit 0**：**68 files / 1312 tests** 全部通过；statements **95.83%** / branches **90.07%** / functions **96.42%** / lines **98.48%**；本次变更可执行行覆盖率 **100%（24 / 24）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。
+- **Tooltip / InfoTip 能力**：`client-ui-kit.test.tsx` 验证结构化提示（`heading` 标题 + `.cs-tooltipText` 正文）、`align='start'` / `side='right'` 定位属性、`Tooltip` 由内部可聚焦按钮触发，以及 `InfoTip` 点击打开；提示默认延迟 250ms。
+- **配置页回归**：`client-remote-config.test.tsx` 验证「运行中任务」状态胶囊不再位于 `.cs-tooltipTrigger` 内，改为紧邻的「运行中任务说明」InfoTip 按钮；点击后显示标题「运行中任务」与原说明正文，Radix 内容带 `data-side='right'` / `data-align='start'`，不再从胶囊上方盖住主机标题与徽标。
+- **契约**：既有 `ui-kit-contract.test.ts` 组件导出与 Radix Tooltip 用法断言继续通过，未放宽或删除契约。
+- **真实窗口**：自动化与 DOM 行为通过；当前 DSH 窗口有用户活跃会话与运行中任务，未重载窗口、未执行真窗截图，状态为「有条件通过 · 真实窗口截图待补」，视觉证据沿用 `v0273`。待 DSH 空闲后补拍：运行中任务说明按钮收起 / 展开态（确认不遮挡主机名、徽标与操作按钮），并补 v0.29.1 的缓存即时展示、后台刷新提示与冷启动骨架。
+- **版本**：插件 `0.29.2`；远端运行时保持 `0.28.3`；数据模型、26 个动作、7 个工具、SQLite schema、动作 API 与远端协议不变。
+
+以下 v0.29.1 及更早记录保留当时事实与哈希，不作为 v0.29.2 的自动化结果。
 ## v0.29.1 远端工作区先展示、后台刷新（2026-12-30）
 
 - **完整 `pnpm verify` exit 0**：**68 files / 1311 tests** 全部通过；statements **95.83%** / branches **90.07%** / functions **96.42%** / lines **98.48%**；本次变更可执行行覆盖率 **100%（78 / 78）**；Promptfoo 离线 golden **6/6（44 assertions）**，8 项 benchmark latency budget 全部通过。

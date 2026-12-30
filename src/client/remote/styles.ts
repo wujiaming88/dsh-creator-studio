@@ -43,6 +43,8 @@ export const REMOTE_STUDIO_CSS = [
   '.cs-remoteConfigHost{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;min-width:0;padding:11px 13px;border:1px solid var(--cs-border);border-radius:10px;background:color-mix(in srgb,var(--cs-surface2) 42%,transparent)}',
   '.cs-remoteConfigHostMain{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 220px}',
   '.cs-remoteConfigSummary{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;color:var(--cs-muted);font-size:12.5px;line-height:1.6}',
+  '.cs-remoteWorkStatus{display:inline-flex;align-items:center;gap:2px;min-width:0;max-width:100%}',
+  '.cs-shell .cs-remoteWorkStatus .cs-infoTip{width:20px;height:20px;flex-basis:20px}',
   '.cs-remoteTechInfo{position:relative;display:inline-flex;align-items:center;flex:0 0 auto}',
   '.cs-shell .cs-remoteTechInfoButton{width:24px;height:24px;border-radius:999px;color:var(--cs-muted)}',
   '.cs-shell .cs-remoteTechInfoButton[aria-expanded="true"]{border-color:color-mix(in srgb,var(--cs-brand) 18%,transparent);background:var(--cs-brand-soft);color:var(--cs-brand)}',

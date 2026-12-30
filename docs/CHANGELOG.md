@@ -10,6 +10,8 @@
 - **远端配置页**：手写 `role="tab"` 文本按钮改为 Radix `Tabs`（图标 + 文字）；模型概览改为 `Stat`，主机 / 模型 / Bot / 运行时元数据改为图标 `Chip` / `Badge`；Bot 简介、DSH 说明、后台继续等解释性文字改为 `InfoTip`；Bot 卡片加入 `RoleAvatar`、来源版本 / hash / Skill 胶囊。
 - **其他页面**：Bot 卡片模型改为 `cpu` 图标 `Chip`；Skill 库标题与计数、stable / 草稿徽标补充图标；本地创作页任务书 / 对话规则提示与工作位置说明改为 `InfoTip`。
 - **版本**：插件 `0.29.0`；远端运行时保持 `0.28.3`（本次为客户端 UI 与依赖调整）；数据模型、26 个动作、7 个工具、SQLite schema 与动作 API 不变。
+
+v0.29.0 已通过 PR [#156](https://github.com/wujiaming88/dsh-creator-studio/pull/156) 合入 main（merge `8e741c6e3472b87d5bbdb2d700a75434ff707634`），annotated tag `v0.29.0`；官方 tarball SHA-256 `c82ae1b992e4f86bbb4e92e8d49b60a83f1de059b0e930741236e495758a7095`，解包 plugin version `0.29.0`、无 `src/`；`plugin_manager install_bundle` 安装成功，desktop profile 的 plugin `0.29.0`，installed `dist/index.js` / `client.js` / `remote-runtime.tgz` / `remote-mcp-server.js` 哈希 `e1954900…` / `faa0b212…` / `a491e584…` / `3a322f01…` 与 tag 一致；内置远端运行时 manifest `0.28.3`（hostHash `e1954900…`、archiveHash `a491e584…`）。用户真实 `devbox2` 仍为 `0.28.3`（PID 424055，旧构建；未升级未重启），`devbox_sg` 的 `remote-primary` 仍为 `0.27.4`。
 ## v0.28.6：缩短托管远端建连耗时
 
 - **诊断**：托管远端每次建连原来要串行发起 6 次独立 SSH（首次 serviceInfo 的 root 校验、环境 probe、service.json 读取，回环隧道，以及 client 首次取 token 时再次 probe + 读取 service.json）；实测 `devbox2` 完整 `connect()` 约 5.0–5.5 秒，其中 SSH 往返约 3.4–3.9 秒。网络本身正常：单次 SSH 约 0.62–0.72 秒，远端本机 `/capabilities` 24–28ms、`/snapshot` 约 0.5 秒。
